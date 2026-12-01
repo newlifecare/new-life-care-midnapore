@@ -7,192 +7,7 @@ import { getDoctors } from '../services/api';
 import PageTransition from '../components/PageTransition';
 import PageHero from '../components/PageHero';
 
-const FALLBACK_DOCTORS = [
-  {
-    id: 1,
-    name: 'Dr. S. K. Das',
-    specialization: 'Orthopedics & Joint Surgery',
-    qualification: 'MS (Ortho), (AIIMS) New Delhi',
-    experience: '15+ Years',
-    imageUrl: '/images/doctors/dr-sk-das.jpg',
-    about: 'Renowned Orthopedic Surgeon from AIIMS New Delhi specializing in arthroscopy, micro surgery, trauma, spine, and ligament replacement surgery.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 2,
-    name: 'Dr. Niket Arora',
-    specialization: 'Cardiothoracic & Vascular Surgery',
-    qualification: 'MBBS, DNB (Cardio Thoracic Surgery)',
-    experience: '12+ Years',
-    imageUrl: '/images/doctors/dr-niket-arora.jpg',
-    about: 'Senior Consultant Cardiothoracic & Vascular Surgeon attached with Manipal Hospitals. WBMC Reg No: 82887. Member of EACTS and IACTS.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 3,
-    name: 'Dr. Panchanan Panigrahi',
-    specialization: 'Surgical Gastroenterology & GI Surgery',
-    qualification: 'MBBS, MS (Gen. Surgery), MCH Surgical Gastroenterology (BHU), FIAGES, EFIAGES, FAGIE',
-    experience: '14+ Years',
-    imageUrl: '/images/doctors/dr-panchanan-panigrahi.jpg',
-    about: 'Consultant Surgical Gastroenterologist & Advanced GI, Endo, Laser and Laparoscopic Surgeon from BHU & Hitech Medical College Bhubaneswar.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 4,
-    name: 'Dr. Ayesha Sultana',
-    specialization: 'Gynecology & Obstetrics',
-    qualification: 'MBBS (Kol), MS (G&O) (Kol), D.N.B. (G&O), MRCOG (London)',
-    experience: '12+ Years',
-    imageUrl: '/images/doctors/dr-ayesha-sultana.jpg',
-    about: 'Renowned Obstetrician & Gynecologist holding MRCOG London and DNB from National Board Delhi, providing expert care for menstrual disorders and pregnancy.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 5,
-    name: 'Dr. Archisman Haldar',
-    specialization: 'Neurology & Brain Care',
-    qualification: 'MBBS (AIIMS–Bhubaneswar), MD–Medicine (AIIMS, Delhi), DM–Neuro (AIIMS–Bhubaneswar)',
-    experience: '10+ Years',
-    imageUrl: '/images/doctors/dr-archisman-haldar.jpg',
-    about: 'Distinguished Neurologist from AIIMS New Delhi and AIIMS Bhubaneswar, specializing in seizures, epilepsy, stroke, neuropathy, and neurological disorders.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 6,
-    name: 'Dr. Samujjwal Das',
-    specialization: 'Head & Neck Oncosurgery',
-    qualification: 'MBBS, MDS (Oral and Maxillofacial Surgery)',
-    experience: '10+ Years',
-    imageUrl: '/images/doctors/dr-samujjwal-das.jpg',
-    about: 'Renowned Head and Neck Oncosurgeon attached with Desun Hospital Kolkata, diagnosing and treating oral, mouth, throat, and neck tumors.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 7,
-    name: 'Dr. Biswajit Panda',
-    specialization: 'General & Laparoscopic Surgery',
-    qualification: 'MBBS, MS (General Laparoscopic Surgeon)',
-    experience: '10+ Years',
-    imageUrl: '/images/doctors/dr-biswajit-panda.jpg',
-    about: 'Renowned General and Laparoscopic Surgeon offering advanced minimally invasive laparoscopic procedures for hernia, gallbladder stones, and acute conditions.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 8,
-    name: 'Dr. Sudipto Sit',
-    specialization: 'General Medicine & Pain Management',
-    qualification: 'MBBS, DNB (General Medicine)',
-    experience: '10+ Years',
-    imageUrl: '/images/doctors/dr-sudipto-sit.jpg',
-    about: 'Renowned Medicine Specialist attached to Midnapore Medical College & Hospital, with focused expertise in chest diseases, thyroid disorders, diabetes, and pain management.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 9,
-    name: 'Dr. Konika Das',
-    specialization: 'Neuropsychiatry & Behavioral Health',
-    qualification: 'MBBS, MD Psychiatry (SSKM), Regd no: 75006 of WBMC',
-    experience: '10+ Years',
-    imageUrl: '/images/doctors/dr-konika-das.jpg',
-    about: 'Consultant Neuropsychiatrist post-graduated from SSKM Hospital (WBMC Reg: 75006), specializing in clinical depression, anxiety, panic disorders, and counseling.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 10,
-    name: 'Dr. Arpita Maiti',
-    specialization: 'Gynecology, Obstetrics & Infertility',
-    qualification: 'MBBS (Cal), DGO (Cal)',
-    experience: '15+ Years',
-    imageUrl: '/images/doctors/dr-arpita-maiti.jpg',
-    about: 'Consultant Gynecologist, Obstetrician, and Infertility & Assisted Reproduction Specialist, formerly associated with Midnapore Medical College & Hospital.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 11,
-    name: 'Dr. Sushovan Maiti',
-    specialization: 'Gastroenterology & Hepatology',
-    qualification: 'M.B.B.S. (Calcutta Univ), M.S. (SSKM Hospital), Formerly Asian Institute of Gastroenterology (Hyderabad)',
-    experience: '18+ Years',
-    imageUrl: '/images/doctors/dr-sushovan-maiti.jpg',
-    about: 'Eminent Gastroenterologist post-graduated from SSKM Hospital and formerly with Asian Institute of Gastroenterology (AIG) Hyderabad.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 12,
-    name: 'Dr. D. A. Khan',
-    specialization: 'Pediatrics & Child Health',
-    qualification: 'MBBS, DCH (KOL), MD PEDIATRICS (PGIMER CHANDIGARH)',
-    experience: '15+ Years',
-    about: 'Renowned Child Specialist (Pediatrician) with postgraduate training from PGIMER Chandigarh and Kolkata, specializing in newborn care and pediatric illnesses.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 13,
-    name: 'Dr. Saikat Maiti',
-    specialization: 'Cosmetology, Trichology & Hair Transplant',
-    qualification: 'MD, NM (Run), Cosmetologist & Trichologist, (PGDCC) E-Derm',
-    experience: '10+ Years',
-    about: 'Renowned Mentor Hair Transplant Specialist, Cosmetologist and Trichologist specializing in hair restoration, aesthetic dermatology, and skin rejuvenation.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 14,
-    name: 'Dr. S. Mahapatra',
-    specialization: 'Orthopedics & Joint Care',
-    qualification: 'MBBS, D (Ortho)',
-    experience: '12+ Years',
-    about: 'Renowned Consultant Orthopedic Surgeon diagnosing and managing bone fractures, arthritis, joint replacements, and musculoskeletal injuries.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 15,
-    name: 'Dr. Arya Mahapatra',
-    specialization: 'Diabetes, Thyroid & Endocrinology',
-    qualification: 'M.B.B.S. (NRSMCH), DNB (General Medicine)',
-    experience: '10+ Years',
-    about: 'Renowned Thyroid and Sugar Specialist from NRS Medical College and DNB board, dedicated to advanced glycemic management, thyroid disorders, and endocrine health.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 16,
-    name: 'Dr. Alamgir Sekh',
-    specialization: 'General Medicine & Diabetology',
-    qualification: 'MBBS, DNB (General Medicine)',
-    experience: '10+ Years',
-    about: 'Renowned General Medicine Specialist with focused expertise in medicine, chest and respiratory health, thyroid diseases, and blood sugar control.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 17,
-    name: 'Dr. Ujjwal Kumar Bera',
-    specialization: 'General Physician & Internal Medicine',
-    qualification: 'M.B.B.S., M.D. (PG: SSKM College & Hospital)',
-    experience: '12+ Years',
-    about: 'Renowned General Physician post-graduated from SSKM College & Hospital (IPGMER Kolkata), treating acute and chronic adult illnesses and preventive healthcare.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 18,
-    name: 'Dr. Supriyo Bal',
-    specialization: 'General & Laparoscopic Surgery',
-    qualification: 'MBBS, DNB',
-    experience: '10+ Years',
-    about: 'Renowned General and Laparoscopic Surgeon offering advanced minimally invasive laparoscopic procedures, hernia repair, gallbladder, and general surgical interventions.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-  {
-    id: 19,
-    name: 'Dr. Swapan Sinha',
-    specialization: 'Neurology & Brain Care',
-    qualification: 'MBBS (Cal), MD (Med) Bangalore University, DM (Neuro) NIMHANS, DNB (Med & Neuro) New Delhi',
-    experience: '20+ Years',
-    about: 'Renowned Senior Consultant Neurologist trained at NIMHANS and New Delhi, specializing in stroke, epilepsy, migraines, neuropathies, and neuro-rehabilitation.',
-    schedule: [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }],
-  },
-];
-
-function getInitials(name) {
+function getInitials(name = '') {
   return name
     .replace(/^Dr\.\s*/i, '')
     .split(' ')
@@ -383,10 +198,10 @@ export default function DoctorsPage() {
     setError(false);
     try {
       const data = await getDoctors();
-      setDoctors(Array.isArray(data) && data.length > 0 ? data : FALLBACK_DOCTORS);
+      setDoctors(Array.isArray(data) ? data : []);
     } catch {
-      setDoctors(FALLBACK_DOCTORS);
-      setError(false); // show fallback instead
+      setDoctors([]);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -425,6 +240,20 @@ export default function DoctorsPage() {
             <LoadingSpinner />
           ) : error ? (
             <ErrorState onRetry={fetchDoctors} />
+          ) : doctors.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-xl mx-auto shadow-sm">
+              <Stethoscope className="w-12 h-12 text-sky-400 mx-auto mb-3" />
+              <h2 className="text-xl font-bold text-slate-800 mb-2">Specialist Directory Updating</h2>
+              <p className="text-sm text-slate-500 mb-5">
+                Our specialist doctor list is managed directly from the clinic database. Please check back shortly or call reception for live chamber timings.
+              </p>
+              <a
+                href="tel:9733525031"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold rounded-xl transition-colors"
+              >
+                Call Reception: 97335 25031
+              </a>
+            </div>
           ) : (
             <>
               <motion.p

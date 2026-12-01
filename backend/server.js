@@ -15,9 +15,6 @@ import { routeNotice } from './routes/route.notice.js';
 
 import { middlewareRateLimiter } from './middleware/middleware.rateLimiter.js';
 import { ensureAdminAccount } from './controllers/controller.admin.js';
-import { seedDefaultDoctors } from './controllers/controller.doctors.js';
-import { seedDefaultGallery } from './controllers/controller.gallery.js';
-import { seedDefaultNotices } from './controllers/controller.notice.js';
 import { seedDefaultTests } from './controllers/controller.tests.js';
 import { startSyncScheduler } from './utils/scheduler.sync.js';
 
@@ -130,11 +127,8 @@ const startServer = async () => {
       await mongoose.connect(process.env.MONGODB_URI);
       console.log('✅ Connected to MongoDB');
 
-      // Initialize default data & admin record
+      // Initialize admin account & sync live LIS test catalog
       await ensureAdminAccount();
-      await seedDefaultDoctors();
-      await seedDefaultGallery();
-      await seedDefaultNotices();
       await seedDefaultTests();
     }
 

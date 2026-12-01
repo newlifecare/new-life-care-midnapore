@@ -22,30 +22,6 @@ import PageTransition from '../components/PageTransition';
 import PageHero from '../components/PageHero';
 import BarcodeBadge from '../components/BarcodeBadge';
 
-// ─── Fallback Data ────────────────────────────────────────────────────────────
-
-const FALLBACK_DOCTORS_LIST = [
-  { name: 'Dr. S. K. Das', specialization: 'Orthopedics & Joint Surgery' },
-  { name: 'Dr. Niket Arora', specialization: 'Cardiothoracic & Vascular Surgery' },
-  { name: 'Dr. Panchanan Panigrahi', specialization: 'Surgical Gastroenterology & GI Surgery' },
-  { name: 'Dr. Ayesha Sultana', specialization: 'Gynecology & Obstetrics' },
-  { name: 'Dr. Archisman Haldar', specialization: 'Neurology & Brain Care' },
-  { name: 'Dr. Samujjwal Das', specialization: 'Head & Neck Oncosurgery' },
-  { name: 'Dr. Biswajit Panda', specialization: 'General & Laparoscopic Surgery' },
-  { name: 'Dr. Sudipto Sit', specialization: 'General Medicine & Pain Management' },
-  { name: 'Dr. Konika Das', specialization: 'Neuropsychiatry & Behavioral Health' },
-  { name: 'Dr. Arpita Maiti', specialization: 'Gynecology, Obstetrics & Infertility' },
-  { name: 'Dr. Sushovan Maiti', specialization: 'Gastroenterology & Hepatology' },
-  { name: 'Dr. D. A. Khan', specialization: 'Pediatrics & Child Health' },
-  { name: 'Dr. Saikat Maiti', specialization: 'Cosmetology, Trichology & Hair Transplant' },
-  { name: 'Dr. S. Mahapatra', specialization: 'Orthopedics & Joint Care' },
-  { name: 'Dr. Arya Mahapatra', specialization: 'Diabetes, Thyroid & Endocrinology' },
-  { name: 'Dr. Alamgir Sekh', specialization: 'General Medicine & Diabetology' },
-  { name: 'Dr. Ujjwal Kumar Bera', specialization: 'General Physician & Internal Medicine' },
-  { name: 'Dr. Supriyo Bal', specialization: 'General & Laparoscopic Surgery' },
-  { name: 'Dr. Swapan Sinha', specialization: 'Neurology & Brain Care' },
-];
-
 const TIME_SLOTS = [
   '9:00 AM – 10:00 AM',
   '10:00 AM – 11:00 AM',
@@ -232,37 +208,57 @@ function Step2({ data, onChange, errors, departments = [], doctorsByDept = {} })
       className="grid grid-cols-1 sm:grid-cols-2 gap-5"
     >
       <FormField label="Department" required icon={Stethoscope} error={errors.department}>
-        <select
-          value={data.department}
-          onChange={(e) => handleDeptChange(e.target.value)}
-          className={inputClass(true, !!errors.department) + ' appearance-none cursor-pointer'}
-        >
-          <option value="">Select department</option>
-          {departments.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
+        {departments.length > 0 ? (
+          <select
+            value={data.department}
+            onChange={(e) => handleDeptChange(e.target.value)}
+            className={inputClass(true, !!errors.department) + ' appearance-none cursor-pointer'}
+          >
+            <option value="">Select department</option>
+            {departments.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type="text"
+            placeholder="e.g. General Medicine, Cardiology"
+            value={data.department}
+            onChange={(e) => onChange('department', e.target.value)}
+            className={inputClass(true, !!errors.department)}
+          />
+        )}
       </FormField>
 
       <FormField label="Doctor" required icon={User} error={errors.doctor}>
-        <select
-          value={data.doctor}
-          onChange={(e) => onChange('doctor', e.target.value)}
-          disabled={!data.department}
-          className={
-            inputClass(true, !!errors.doctor) +
-            ' appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-          }
-        >
-          <option value="">{data.department ? 'Select doctor' : 'Select department first'}</option>
-          {availableDoctors.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
+        {departments.length > 0 ? (
+          <select
+            value={data.doctor}
+            onChange={(e) => onChange('doctor', e.target.value)}
+            disabled={!data.department}
+            className={
+              inputClass(true, !!errors.doctor) +
+              ' appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+            }
+          >
+            <option value="">{data.department ? 'Select doctor' : 'Select department first'}</option>
+            {availableDoctors.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type="text"
+            placeholder="Preferred doctor or 'Any Available'"
+            value={data.doctor}
+            onChange={(e) => onChange('doctor', e.target.value)}
+            className={inputClass(true, !!errors.doctor)}
+          />
+        )}
       </FormField>
 
       <FormField label="Preferred Date" required icon={Calendar} error={errors.date}>
@@ -416,7 +412,7 @@ const INITIAL_STEP2 = { department: '', doctor: '', date: '', timeSlot: '', note
 
 export default function BookConsultationPage() {
   const [searchParams] = useSearchParams();
-  const [doctorsList, setDoctorsList] = useState(FALLBACK_DOCTORS_LIST);
+  const [doctorsList, setDoctorsList] = useState([]);
   const [currentStep, setCurrentStep] = useState(1);
   const [step1Data, setStep1Data] = useState(INITIAL_STEP1);
   const [step2Data, setStep2Data] = useState(INITIAL_STEP2);

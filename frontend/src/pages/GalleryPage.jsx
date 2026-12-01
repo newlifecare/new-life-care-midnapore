@@ -35,79 +35,6 @@ const CATEGORIES = [
   { id: 'Doctors', label: 'Specialist Panels', icon: Stethoscope },
 ]
 
-const CURATED_GALLERY = [
-  {
-    id: 'poster-card1',
-    title: 'Our Advanced Laboratory Machines & 4-Story Diagnostic Centre',
-    subtitle: 'High-Precision Technology for Accurate & Reliable Reports',
-    description: 'Official master showcase of New Life Care Diagnostic Centre in Keranitola, featuring our dedicated 4-story facility, robotic biochemistry suite, 5-part hematology cell counter, automated ELISA, digital microscope, and international accreditations.',
-    category: 'Equipment',
-    imageUrl: '/images/official-centre-poster.jpg',
-    featured: true,
-    specs: ['AutoQuant Biochemistry', '5-Part Cell Counter', 'Digital Centrifuge', '4-Story Centre'],
-  },
-  {
-    id: 'accreditation-banner',
-    title: 'Government & International Quality Accreditations',
-    subtitle: 'NABL M(EL)T Accredited & ISO 9001:2015 Certified Pathology',
-    description: 'Official accreditation certification seals: NABL Medical Laboratories (Reg. No. 02159), ISO 9001:2015 Certified Pathology, IAF (International Accreditation Forum), and KAB (Korea Accreditation Board KAB-QC-88). Reports accepted worldwide.',
-    category: 'Accreditation',
-    imageUrl: '/images/header-banner.jpg',
-    featured: true,
-    specs: ['NABL M(EL)T Reg. 02159', 'ISO 9001:2015', 'IAF Multilateral', 'KAB-QC-88'],
-  },
-  {
-    id: 'centre-building',
-    title: 'New Life Care Diagnostic Centre — Physical Facility',
-    subtitle: 'Keranitola, Paschim Medinipur - 721101',
-    description: 'Modern 4-story healthcare building accommodating clinical pathology floor, digital X-Ray suite, computerized ECG, ultrasound rooms, emergency oxygen bank, and 19 visiting specialist chambers.',
-    category: 'Facilities',
-    imageUrl: '/images/banner-main.jpg',
-    featured: true,
-    specs: ['Keranitola Town Centre', '4 Floors Dedicated', 'Lift & Wheelchair Access', 'Emergency Oxygen Stock'],
-  },
-  {
-    id: 'biochem-analyzers',
-    title: 'Automated AutoQuant Biochemistry Suite & Cell Counters',
-    subtitle: 'High-Throughput Robotic Liquid Pipetting',
-    description: 'Automated spectrophotometric chemistry analyzer running up to 400 tests per hour alongside computerized 5-part laser flow cell counters. Guarantees CV < 1.5% and zero manual dilution error.',
-    category: 'Equipment',
-    imageUrl: '/images/lab-packages-equipment.jpg',
-    featured: true,
-    specs: ['400 Tests / Hour', 'Robotic Liquid Pipetting', 'Dual Daily Calibration', 'Bi-Directional LIS'],
-  },
-  {
-    id: 'lab-floor-ncv-eeg',
-    title: 'Computerized Pathology Floor & Neuro-Diagnostics Suite',
-    subtitle: 'Digital Microscopy & Electrophysiology Station',
-    description: 'Fully automated testing floor with digital Olympus microscopes, automated coagulation stations, and specialized 32-channel video EEG & NCV electrophysiology for brain and nerve disorders.',
-    category: 'Equipment',
-    imageUrl: '/images/lab-interior-ncv-eeg.jpg',
-    featured: true,
-    specs: ['32-Channel Digital EEG', 'Nerve Conduction (NCV)', 'Digital Microscopy', 'Pathologist Verification'],
-  },
-  {
-    id: 'diagnostic-bay-oxygen',
-    title: 'Cardiology Bay, Holter & 24/7 Medical Oxygen Support',
-    subtitle: 'Emergency Oxygen Cylinders Available 24 Hours / 365 Days',
-    description: 'Dedicated diagnostic bay equipped with computerized 12-lead digital ECG with instant automated rhythm analysis, 24-hr ambulatory Holter monitors, PFT spirometry, and 24/7 medical oxygen cylinder supply.',
-    category: 'Facilities',
-    imageUrl: '/images/lab-equipment-oxygen.jpg',
-    featured: true,
-    specs: ['12-Lead Computerized ECG', '24-Hour Ambulatory Holter', '24/7 Oxygen Supply', 'Bedside Monitoring'],
-  },
-  {
-    id: 'specialist-schedule',
-    title: 'Official Visiting Specialist Physicians Panel',
-    subtitle: '19 Visiting Doctors from AIIMS, PGIMER, BHU, SSKM & Manipal',
-    description: 'Comprehensive outpatient specialist chambers offering expert consultations across Cardiology, Neurology, Gastroenterology, Orthopedics, Obstetrics & Gynecology, Oncosurgery, and General Surgery.',
-    category: 'Doctors',
-    imageUrl: '/images/poster-visiting-doctors.jpg',
-    featured: true,
-    specs: ['AIIMS New Delhi', 'Manipal Hospitals', 'BHU Varanasi', 'SSKM Hospital'],
-  },
-]
-
 export default function GalleryPage() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -119,16 +46,9 @@ export default function GalleryPage() {
       setLoading(true)
       try {
         const data = await getGallery(activeCategory === 'All' ? null : activeCategory)
-        if (Array.isArray(data) && data.length > 0) {
-          // Merge API data with curated items so official poster is always included
-          const posterExists = data.some((i) => i.imageUrl?.includes('official-centre-poster'))
-          const combined = posterExists ? data : [CURATED_GALLERY[0], ...data]
-          setItems(combined)
-        } else {
-          setItems(CURATED_GALLERY)
-        }
+        setItems(Array.isArray(data) ? data : [])
       } catch (err) {
-        setItems(CURATED_GALLERY)
+        setItems([])
       } finally {
         setLoading(false)
       }
@@ -170,90 +90,6 @@ export default function GalleryPage() {
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
-        
-        {/* ── TOP FEATURED EXHIBIT: The Official 1st Card Poster ── */}
-        <section className="mb-14">
-          <div className="bg-gradient-to-br from-slate-900 via-slate-950 to-blue-950 rounded-3xl p-6 sm:p-8 lg:p-10 border-2 border-slate-800 shadow-2xl relative overflow-hidden text-white">
-            <div className="absolute top-0 right-0 w-96 h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-              
-              {/* Poster Left Description */}
-              <div className="lg:col-span-5 flex flex-col justify-center">
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                  <span className="text-xs font-black uppercase tracking-widest text-rose-400">
-                    Official Centre Showcase
-                  </span>
-                </div>
-
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-nunito leading-tight mb-3">
-                  <span className="text-blue-400">New Life Care</span>
-                  <span className="block text-red-500">Diagnostic Centre</span>
-                </h2>
-
-                <div className="inline-block bg-[#d91d24] text-white font-black text-xs px-3.5 py-1.5 rounded-lg shadow-sm mb-4">
-                  NABL M(EL)T Accredited & ISO 9001 : 2015 Certified Laboratory
-                </div>
-
-                <p className="text-slate-300 text-sm leading-relaxed mb-6 font-normal">
-                  Our premier diagnostic facility situated at Keranitola, Paschim Medinipur. Powered by computerized high-precision machinery, dual pathologist verification, and 24/7 emergency home collection.
-                </p>
-
-                {/* Quality Seals Row */}
-                <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/10 mb-6 flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-300">
-                    Quality Seals:
-                  </span>
-                  <img
-                    src="/images/accreditations-strip.jpg"
-                    alt="NABL, ISO, IAF, KAB"
-                    className="h-8 object-contain"
-                  />
-                </div>
-
-                {/* CTA Buttons */}
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    onClick={() => setModalIndex(0)}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#d91d24] to-red-600 hover:from-red-500 hover:to-red-700 text-white font-black text-sm shadow-lg shadow-red-600/30 transition-all cursor-pointer"
-                  >
-                    <Maximize2 size={16} />
-                    <span>Enlarge Full Poster</span>
-                  </button>
-                  <Link
-                    to="/book-collection"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm border border-white/20 transition-all"
-                  >
-                    <CalendarDays size={16} />
-                    <span>Book Home Test</span>
-                  </Link>
-                </div>
-              </div>
-
-              {/* Poster Right Image Card */}
-              <div className="lg:col-span-7 flex justify-center">
-                <div
-                  onClick={() => setModalIndex(0)}
-                  className="relative rounded-2xl overflow-hidden border-2 border-white/20 shadow-2xl bg-black cursor-zoom-in group max-w-2xl w-full"
-                >
-                  <img
-                    src="/images/official-centre-poster.jpg"
-                    alt="New Life Care Diagnostic Centre - Advanced Machines & Building"
-                    className="w-full h-auto object-cover group-hover:scale-102 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#d91d24] text-white font-black text-xs shadow-lg">
-                      <Maximize2 size={14} />
-                      Click to View Full Resolution
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* ── Category Filter Tabs ── */}
         <section aria-label="Media Category Filters" className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 no-scrollbar">
@@ -291,8 +127,10 @@ export default function GalleryPage() {
         ) : displayItems.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-3xl border border-slate-200 p-8">
             <Images className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-slate-700">No media found in this category</h3>
-            <p className="text-slate-400 text-sm mt-1">Please select another category above.</p>
+            <h3 className="text-lg font-bold text-slate-700">No gallery photos uploaded yet</h3>
+            <p className="text-slate-400 text-sm mt-1">
+              Gallery photos & facility media are uploaded by the centre administrator via the Admin Portal.
+            </p>
           </div>
         ) : (
           <motion.section

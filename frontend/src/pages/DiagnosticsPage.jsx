@@ -100,8 +100,12 @@ function PackageCard({ pkg, idx }) {
             </h3>
           </div>
           <div className="bg-blue-50 border border-blue-200 rounded-2xl px-4 py-2 text-center shrink-0">
-            <p className="text-[#07478f] font-black text-xl">₹{pkg.price}</p>
-            <p className="text-slate-400 text-[10px] font-semibold">Live Price</p>
+            <p className={`font-black ${Number(pkg.price) > 0 ? 'text-[#07478f] text-xl' : 'text-rose-600 text-xs sm:text-sm'}`}>
+              {Number(pkg.price) > 0 ? `₹${pkg.price}` : 'On Enquiry'}
+            </p>
+            <p className="text-slate-400 text-[10px] font-semibold">
+              {Number(pkg.price) > 0 ? 'Live Price' : 'Call for Quote'}
+            </p>
           </div>
         </div>
 
@@ -133,7 +137,7 @@ function PackageCard({ pkg, idx }) {
 
       <div className="mt-6 pt-4 border-t border-slate-100">
         <Link
-          to={`/book-collection?test=${encodeURIComponent(pkg.name)}`}
+          to={`/book-collection?testId=${encodeURIComponent(pkg.testCode || pkg.id)}`}
           className="w-full flex items-center justify-center gap-2 bg-[#d91d24] hover:bg-red-700 text-white font-black text-xs sm:text-sm py-3 rounded-2xl shadow-md shadow-red-600/20 transition-all"
         >
           <span>Book Home Sample Collection</span>
@@ -210,6 +214,11 @@ export default function DiagnosticsPage() {
       }
 
       return true;
+    }).sort((a, b) => {
+      const aHas = Number(a.price) > 0 ? 1 : 0;
+      const bHas = Number(b.price) > 0 ? 1 : 0;
+      if (aHas !== bHas) return bHas - aHas;
+      return (a.name || '').localeCompare(b.name || '');
     });
   }, [tests, selectedType, activeTab, searchQuery]);
 
@@ -227,7 +236,7 @@ export default function DiagnosticsPage() {
         <PageHero
           badge="Live LIS Price Catalog"
           title="Diagnostic Tests, Profiles & Packages"
-          subtitle="Explore 380+ accredited diagnostic investigations with live pricing synced directly from our laboratory main server."
+          subtitle="Explore accredited diagnostic investigations with live pricing synced directly from our laboratory main server."
           breadcrumb={[{ label: 'Diagnostics' }]}
         />
 
@@ -243,7 +252,7 @@ export default function DiagnosticsPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search 380+ tests, profiles, or packages (e.g. CBC, Lipid, HbA1c, Thyroid)..."
+                placeholder={`Search ${tests.length > 0 ? tests.length : 'all'} tests, profiles, or packages (e.g. CBC, Lipid, HbA1c, Thyroid)...`}
                 className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#07478f] focus:bg-white transition-all shadow-2xs"
               />
               {searchQuery && (
@@ -416,13 +425,13 @@ export default function DiagnosticsPage() {
                                   {test.deptName || test.category || 'Pathology'}
                                 </td>
                                 <td className="px-5 py-3.5">
-                                  <span className="text-[#07478f] font-black text-base">
-                                    {test.price ? `₹${test.price}` : 'On Inquiry'}
+                                  <span className={`font-black text-base ${Number(test.price) > 0 ? 'text-[#07478f]' : 'text-rose-600 text-xs uppercase tracking-wider bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full'}`}>
+                                    {Number(test.price) > 0 ? `₹${test.price}` : 'On Enquiry'}
                                   </span>
                                 </td>
                                 <td className="px-5 py-3.5 text-right">
                                   <Link
-                                    to={`/book-collection?test=${encodeURIComponent(test.name)}`}
+                                    to={`/book-collection?testId=${encodeURIComponent(test.testCode || test.id)}`}
                                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#d91d24] hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
                                   >
                                     <span>Book Test</span>
@@ -457,8 +466,8 @@ export default function DiagnosticsPage() {
                                   Code: {test.testCode || test.id}
                                 </span>
                               </div>
-                              <span className="text-base font-black text-[#07478f] shrink-0">
-                                {test.price ? `₹${test.price}` : 'Inquire'}
+                              <span className={`font-black shrink-0 ${Number(test.price) > 0 ? 'text-base text-[#07478f]' : 'text-xs text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full'}`}>
+                                {Number(test.price) > 0 ? `₹${test.price}` : 'On Enquiry'}
                               </span>
                             </div>
 
@@ -467,7 +476,7 @@ export default function DiagnosticsPage() {
                                 {test.deptName || test.category || 'Pathology'}
                               </span>
                               <Link
-                                to={`/book-collection?test=${encodeURIComponent(test.name)}`}
+                                to={`/book-collection?testId=${encodeURIComponent(test.testCode || test.id)}`}
                                 className="font-bold text-[#d91d24] hover:underline inline-flex items-center gap-1"
                               >
                                 <span>Book Collection</span>

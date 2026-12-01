@@ -36,6 +36,9 @@ export const syncTestsFromLIS = async () => {
     const rawList = res?.tests || res?.data || [];
 
     if (Array.isArray(rawList) && rawList.length > 0) {
+      // Remove any legacy hardcoded mock tests once live LIS catalog is synced
+      await TestItem.deleteMany({ source: 'mock' }).catch(() => {});
+
       let count = 0;
       for (const item of rawList) {
         const testCode = String(item.TEST_ID || item.id || item.testCode || '').trim();

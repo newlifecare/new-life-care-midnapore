@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -14,30 +15,32 @@ import {
 } from 'lucide-react'
 import PageTransition from '../components/PageTransition'
 import PageHero from '../components/PageHero'
+import { getDoctors } from '../services/api'
 
 const departments = [
   {
     icon: Heart,
     name: 'Cardiothoracic & Vascular Surgery',
+    keywords: ['cardio', 'heart', 'vascular'],
     color: 'red',
     description:
-      'Advanced cardiac and vascular surgical consultations led by Senior Consultant Dr. Niket Arora from Manipal Hospitals, specializing in coronary, valvular, and peripheral vascular diseases.',
+      'Advanced cardiac and vascular consultations, computerized 12-lead digital ECG, and 24/48-hour ambulatory Holter monitoring.',
     services: [
       'Cardiothoracic Surgical Consultations',
       'Coronary Artery Disease Management',
-      'Vascular & Peripheral Vessel Surgery',
+      'Vascular & Peripheral Vessel Care',
       'Post-Operative Cardiac Rehab Follow-up',
       'Computerized 12-Lead Digital ECG',
       '24/48-Hour Holter Monitoring',
     ],
-    doctors: ['Dr. Niket Arora (Manipal Hospitals)'],
   },
   {
     icon: Bone,
     name: 'Orthopedics, Joint & Spine Surgery',
+    keywords: ['ortho', 'joint', 'spine', 'bone'],
     color: 'cyan',
     description:
-      'Diagnosis and surgical management of bone fractures, complex trauma, arthroscopy, joint reconstruction, and spine conditions led by AIIMS New Delhi trained surgeons.',
+      'Diagnosis and surgical management of bone fractures, complex trauma, arthroscopy, joint reconstruction, and spine conditions.',
     services: [
       'Arthroscopy & Minimally Invasive Joint Surgery',
       'Ligament Replacement (ACL/PCL Reconstructions)',
@@ -46,14 +49,14 @@ const departments = [
       'High-Resolution Digital Bone X-Ray',
       'Joint Injections & Musculoskeletal USG',
     ],
-    doctors: ['Dr. S. K. Das (AIIMS New Delhi)', 'Dr. S. Mahapatra'],
   },
   {
     icon: Activity,
     name: 'Gastroenterology, Hepatology & GI Surgery',
+    keywords: ['gastro', 'hepat', 'gi'],
     color: 'emerald',
     description:
-      'Advanced endoscopic, laser, and laparoscopic gastrointestinal care for liver, gallbladder, stomach, and colorectal conditions led by BHU and SSKM/AIG trained specialists.',
+      'Advanced endoscopic, laser, and laparoscopic gastrointestinal care for liver, gallbladder, stomach, and colorectal conditions.',
     services: [
       'Upper GI Video Endoscopy',
       'Liver & Hepatobiliary Diseases Management',
@@ -62,14 +65,14 @@ const departments = [
       'Laparoscopic & Laser GI Procedures',
       'Complete Liver Function Profiles',
     ],
-    doctors: ['Dr. Panchanan Panigrahi (BHU)', 'Dr. Sushovan Maiti (SSKM & AIG)'],
   },
   {
     icon: Baby,
     name: 'Gynecology, Obstetrics & Infertility',
+    keywords: ['gyne', 'obstet', 'infertility', 'maternity'],
     color: 'rose',
     description:
-      'Comprehensive women’s health services led by MRCOG London and National Board certified specialists, providing high-risk pregnancy management, infertility solutions, and menstrual disorder care.',
+      'Comprehensive women’s health services including high-risk pregnancy management, infertility solutions, and menstrual disorder care.',
     services: [
       'High-Risk Pregnancy Screening & Care',
       'Infertility & Assisted Reproduction Counseling',
@@ -78,14 +81,14 @@ const departments = [
       'Antenatal Care & Fetal Well-being Panels',
       'Cervical Cancer Screening (Pap Smear)',
     ],
-    doctors: ['Dr. Ayesha Sultana (MRCOG London)', 'Dr. Arpita Maiti (Ex-MMC)'],
   },
   {
     icon: Brain,
     name: 'Neurology, Brain Care & Neuro-Diagnostics',
+    keywords: ['neuro', 'brain', 'epilepsy'],
     color: 'indigo',
     description:
-      'Specialized care for neurological disorders, epilepsy, stroke, migraines, and nerve conditions by AIIMS and NIMHANS specialists, supported by in-house digital EEG and NCV testing.',
+      'Specialized care for neurological disorders, epilepsy, stroke, migraines, and nerve conditions supported by in-house digital EEG and NCV testing.',
     services: [
       'Digital Electroencephalogram (EEG)',
       'Nerve Conduction Velocity (NCV) Studies',
@@ -94,30 +97,30 @@ const departments = [
       'Headache, Migraine & Neuropathy Relief',
       'Neuro-Electrophysiological Diagnostics',
     ],
-    doctors: ['Dr. Archisman Haldar (AIIMS)', 'Dr. Swapan Sinha (NIMHANS)'],
   },
   {
     icon: AlertCircle,
     name: 'Head & Neck Oncosurgery',
+    keywords: ['onco', 'tumor', 'cancer', 'head'],
     color: 'purple',
     description:
-      'Specialized oncology consultations for oral cavity, mouth, salivary glands, thyroid, and neck tumors by Desun Hospital affiliated Head & Neck Oncosurgeons.',
+      'Specialized oncology consultations for oral cavity, mouth, salivary glands, thyroid, and neck evaluations.',
     services: [
       'Oral & Mouth Tumor Diagnostics',
       'Neck Swelling & Lymph Node Evaluations',
       'Maxillofacial & Salivary Gland Lesions',
       'Pre-Surgical Tumor Staging & Biopsies',
-      'Cancer Marker Screening (7 Markers)',
+      'Cancer Marker Screening',
       'Post-Oncology Surgical Rehabilitation',
     ],
-    doctors: ['Dr. Samujjwal Das (Desun Hospital)'],
   },
   {
     icon: Sparkles,
     name: 'Neuropsychiatry & Behavioral Health',
+    keywords: ['psych', 'behavioral', 'mental'],
     color: 'teal',
     description:
-      'Confidential and empathetic psychiatric consultations by SSKM-trained Neuropsychiatrists for depression, anxiety disorders, panic attacks, obsessive conditions, and sleep health.',
+      'Confidential and empathetic psychiatric consultations for depression, anxiety disorders, panic attacks, obsessive conditions, and sleep health.',
     services: [
       'Depression & Anxiety Management',
       'Panic Disorder & Phobia Therapy',
@@ -126,14 +129,14 @@ const departments = [
       'Geriatric & Memory Health Counseling',
       'Neuropsychiatric Medications & Review',
     ],
-    doctors: ['Dr. Konika Das (SSKM)'],
   },
   {
     icon: Scissors,
     name: 'General & Laparoscopic Surgery',
+    keywords: ['laparoscop', 'general surgery', 'surgical'],
     color: 'sky',
     description:
-      'Minimally invasive laparoscopic surgical consultations for hernia repair, gallbladder stones, appendicitis, and soft-tissue surgical procedures with rapid recovery.',
+      'Minimally invasive laparoscopic surgical consultations for hernia repair, gallbladder stones, appendicitis, and soft-tissue surgical procedures.',
     services: [
       'Laparoscopic Gallbladder Stone Removal',
       'Hernia Repair (Inguinal, Umbilical, Ventral)',
@@ -142,30 +145,30 @@ const departments = [
       'Cyst, Lipoma & Soft Tissue Excision',
       'Pre-Surgical Fitness & Lab Clearance',
     ],
-    doctors: ['Dr. Biswajit Panda', 'Dr. Supriyo Bal'],
   },
   {
     icon: Baby,
     name: 'Pediatrics & Child Health',
+    keywords: ['pediat', 'child', 'newborn'],
     color: 'purple',
     description:
-      'Dedicated healthcare for infants, toddlers, children, and adolescents led by PGIMER Chandigarh-trained pediatricians. From newborn screening to pediatric acute infection care.',
+      'Dedicated healthcare for infants, toddlers, children, and adolescents from newborn screening to pediatric acute infection care.',
     services: [
       'Newborn & Infant Health Assessments',
-      'Complete Childhood Immunization Packages',
+      'Complete Childhood Immunization Support',
       'Pediatric Respiratory & Asthma Care',
       'Childhood Fever, Infection & Growth Review',
       'Nutritional & Milestone Screening',
       'Pediatric Blood & Biochemical Diagnostics',
     ],
-    doctors: ['Dr. D. A. Khan (PGIMER Chandigarh)'],
   },
   {
     icon: Stethoscope,
     name: 'General Medicine & Pain Management',
+    keywords: ['medicine', 'physician', 'pain', 'internal'],
     color: 'sky',
     description:
-      'Comprehensive internal medicine and primary care led by Midnapore Medical College and SSKM Hospital physicians for fever, respiratory illnesses, hypertension, and chronic pain.',
+      'Comprehensive internal medicine and primary care for fever, respiratory illnesses, hypertension, and chronic pain management.',
     services: [
       'Fever, Typhoid, Dengue & Malaria Diagnostics',
       'Hypertension & Cardiac Risk Evaluation',
@@ -174,39 +177,38 @@ const departments = [
       'Routine Preventive Health Checkups',
       'Emergency Oxygen Cylinder Support',
     ],
-    doctors: ['Dr. Sudipto Sit (MMC)', 'Dr. Alamgir Sekh', 'Dr. Ujjwal Kumar Bera (SSKM)'],
   },
   {
     icon: Sparkles,
     name: 'Cosmetology, Trichology & Hair Transplant',
+    keywords: ['cosmet', 'trich', 'derm', 'hair', 'skin'],
     color: 'teal',
     description:
-      'Modern aesthetic dermatology, trichological evaluations, hair transplant guidance, and clinical skin rejuvenation led by certified clinical cosmetologists.',
+      'Modern aesthetic dermatology, trichological evaluations, hair restoration guidance, and clinical skin rejuvenation.',
     services: [
       'Hair Loss Assessment & Trichology',
       'Hair Transplant Evaluation & Care',
       'Aesthetic Dermatology & Skin Peels',
       'Acne Scar & Hyperpigmentation Care',
       'Anti-Aging Therapies & Rejuvenation',
-      'Laser & Electrodermal Procedures',
+      'Clinical Skin Evaluations',
     ],
-    doctors: ['Dr. Saikat Maiti'],
   },
   {
     icon: Activity,
     name: 'Diabetes, Thyroid & Endocrinology',
+    keywords: ['diabet', 'thyroid', 'endocrin'],
     color: 'emerald',
     description:
-      'Expert endocrine care for type 1 and type 2 diabetes, thyroid nodules, hypo/hyperthyroidism, hormonal disorders, and comprehensive metabolic health.',
+      'Expert endocrine care for type 1 and type 2 diabetes, thyroid nodules, hypo/hyperthyroidism, hormonal disorders, and metabolic health.',
     services: [
-      'HbA1c & 59-Parameter Diabetic Profile',
+      'HbA1c & Comprehensive Diabetic Screening',
       'Thyroid Hormone Panel (TSH, Free T3, T4)',
       'Diabetic Foot & Neuropathy Screen',
       'Lipid & Cardiovascular Risk Assessment',
       'Insulin Titration & Lifestyle Guidance',
       'Metabolic Wellness Screening',
     ],
-    doctors: ['Dr. Arya Mahapatra (NRSMCH)'],
   },
 ]
 
@@ -232,19 +234,39 @@ const colorMap = {
 }
 
 export default function DepartmentsPage() {
+  const [liveDoctors, setLiveDoctors] = useState([])
+
+  useEffect(() => {
+    let mounted = true
+    getDoctors()
+      .then((data) => {
+        if (mounted && Array.isArray(data)) setLiveDoctors(data)
+      })
+      .catch(() => {})
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const getMatchingDoctors = (keywords = []) =>
+    liveDoctors.filter((doc) => {
+      const spec = (doc.specialization || '').toLowerCase()
+      return keywords.some((kw) => spec.includes(kw))
+    })
+
   return (
     <PageTransition>
       <Helmet>
         <title>Departments | New Life Care Diagnostic Centre Midnapore</title>
         <meta
           name="description"
-          content="Explore all departments at New Life Care Diagnostic Centre Midnapore — Gynecology, Cardiology, Orthopedics, Diabetes & Thyroid, General Medicine, and Critical Care."
+          content="Explore all clinical departments at New Life Care Diagnostic Centre Midnapore — Gynecology, Cardiology, Orthopedics, Diabetes & Thyroid, General Medicine, and Neurology."
         />
       </Helmet>
 
       <PageHero
         title="Our Departments"
-        subtitle="Specialized care across 10 major medical departments, each supported by experienced doctors and advanced diagnostic infrastructure."
+        subtitle="Specialized clinical departments supported by experienced consultants and advanced diagnostic infrastructure."
         breadcrumb={[{ label: 'Departments' }]}
       />
 
@@ -259,6 +281,7 @@ export default function DepartmentsPage() {
           >
             {departments.map((dept) => {
               const c = colorMap[dept.color]
+              const deptDocs = getMatchingDoctors(dept.keywords)
               return (
                 <motion.article
                   key={dept.name}
@@ -274,13 +297,15 @@ export default function DepartmentsPage() {
                       </div>
                       <div>
                         <h2 className="text-xl font-bold text-slate-800 font-nunito">{dept.name}</h2>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          {dept.doctors.map((doc) => (
-                            <span key={doc} className={`text-xs font-medium px-2.5 py-1 rounded-full ${c.badge}`}>
-                              👨‍⚕️ {doc}
-                            </span>
-                          ))}
-                        </div>
+                        {deptDocs.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {deptDocs.map((doc) => (
+                              <span key={doc._id || doc.name} className={`text-xs font-medium px-2.5 py-1 rounded-full ${c.badge}`}>
+                                {doc.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -294,7 +319,8 @@ export default function DepartmentsPage() {
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
                       {dept.services.map((svc) => (
                         <li key={svc} className="flex items-center gap-2 text-sm text-slate-700">
-                          <span className={`w-1.5 h-1.5 rounded-full ${c.bg} border ${c.border} ${c.text} flex-shrink-0`}
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${c.bg} border ${c.border} ${c.text} flex-shrink-0`}
                             style={{ backgroundColor: 'currentColor' }}
                           />
                           {svc}

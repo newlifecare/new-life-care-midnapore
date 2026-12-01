@@ -167,7 +167,7 @@ export const changeAdminPassword = async (req, res) => {
 export const getAdminStats = async (req, res) => {
   try {
     const [doctorsCount, galleryCount, noticeCount, bookingsCount] = await Promise.all([
-      Doctor.countDocuments().catch(() => 5),
+      Doctor.countDocuments().catch(() => 0),
       Gallery.countDocuments().catch(() => 0),
       Notice.countDocuments().catch(() => 0),
       Booking.countDocuments().catch(() => 0),

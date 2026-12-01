@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import { toast } from 'react-hot-toast';
@@ -126,6 +127,7 @@ const INITIAL_FORM = {
 };
 
 export default function BookCollectionPage() {
+  const [searchParams] = useSearchParams();
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [tests, setTests] = useState([]);
@@ -140,7 +142,22 @@ export default function BookCollectionPage() {
     const fetchTests = async () => {
       try {
         const data = await getTestCatalog();
-        setTests(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : [];
+        setTests(list);
+
+        // Pre-select test from URL query (?testId= or ?test=)
+        const qId = searchParams.get('testId')?.trim().toLowerCase();
+        const qName = searchParams.get('test')?.trim().toLowerCase();
+        if (qId || qName) {
+          const matched = list.find(
+            (t) =>
+              (qId && String(t.testCode || t.id || '').toLowerCase() === qId) ||
+              (qName && String(t.name || '').toLowerCase() === qName)
+          );
+          if (matched) {
+            setSelectedTests([matched]);
+          }
+        }
       } catch {
         setTests([]);
         toast.error('Could not load test catalog.');
@@ -149,18 +166,28 @@ export default function BookCollectionPage() {
       }
     };
     fetchTests();
-  }, []);
+  }, [searchParams]);
 
   const filteredTests = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return tests;
-    return tests.filter(
-      (t) =>
-        t.name?.toLowerCase().includes(q) || t.category?.toLowerCase().includes(q)
-    );
+    const list = !q
+      ? tests
+      : tests.filter(
+          (t) =>
+            t.name?.toLowerCase().includes(q) ||
+            t.category?.toLowerCase().includes(q) ||
+            t.testCode?.toLowerCase().includes(q)
+        );
+    return [...list].sort((a, b) => {
+      const aHas = Number(a.price) > 0 ? 1 : 0;
+      const bHas = Number(b.price) > 0 ? 1 : 0;
+      if (aHas !== bHas) return bHas - aHas;
+      return (a.name || '').localeCompare(b.name || '');
+    });
   }, [tests, searchQuery]);
 
   const totalPrice = selectedTests.reduce((acc, t) => acc + (Number(t.price) || 0), 0);
+  const hasEnquiryItems = selectedTests.some((t) => !(Number(t.price) > 0));
 
   const handleChange = (field, value) => {
     setForm((p) => {
@@ -546,8 +573,8 @@ export default function BookCollectionPage() {
                               {test.category}
                             </span>
                           </div>
-                          <span className="text-sm font-bold text-sky-600 shrink-0">
-                            ₹{test.price ?? '—'}
+                          <span className={`text-sm font-bold shrink-0 ${Number(test.price) > 0 ? 'text-sky-600' : 'text-rose-600 text-xs bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200'}`}>
+                            {Number(test.price) > 0 ? `₹${test.price}` : 'On Enquiry'}
                           </span>
                         </label>
                       );
@@ -578,8 +605,8 @@ export default function BookCollectionPage() {
                             {t.name}
                           </span>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-sm font-semibold text-sky-600">
-                              ₹{t.price ?? '—'}
+                            <span className={`text-sm font-semibold ${Number(t.price) > 0 ? 'text-sky-600' : 'text-rose-600 text-xs'}`}>
+                              {Number(t.price) > 0 ? `₹${t.price}` : 'On Enquiry'}
                             </span>
                             <button
                               type="button"
@@ -592,9 +619,15 @@ export default function BookCollectionPage() {
                         </li>
                       ))}
                     </ul>
-                    <div className="border-t border-sky-200 mt-3 pt-3 flex justify-between">
+                    <div className="border-t border-sky-200 mt-3 pt-3 flex justify-between items-center">
                       <span className="font-bold text-slate-700">Total</span>
-                      <span className="font-bold text-sky-700 text-lg">₹{totalPrice}</span>
+                      <span className="font-bold text-sky-700 text-lg">
+                        {totalPrice > 0
+                          ? hasEnquiryItems
+                            ? `₹${totalPrice} + On Enquiry`
+                            : `₹${totalPrice}`
+                          : 'On Enquiry'}
+                      </span>
                     </div>
                   </motion.div>
                 )}

@@ -1,86 +1,49 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Stethoscope,
   Building2,
-  CalendarDays,
   ArrowRight,
-  Sparkles,
   Award,
-  CheckCircle2,
-} from 'lucide-react'
+} from 'lucide-react';
+import { getDoctors } from '../../services/api';
 
-const TOP_SPECIALISTS = [
-  {
-    name: 'Dr. S. K. Das',
-    institute: 'AIIMS New Delhi',
-    spec: 'Orthopedics & Joint Surgery',
-    degree: 'MS (Ortho), (AIIMS) New Delhi',
-    focus: 'Arthroscopy, Trauma Care, Joint Reconstruction & Spine Surgery',
-    image: '/images/doctors/dr-sk-das.jpg',
-    badge: 'AIIMS Faculty',
-    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-    schedule: 'Visiting Weekly Chamber',
-  },
-  {
-    name: 'Dr. Niket Arora',
-    institute: 'Manipal Hospitals',
-    spec: 'Cardiothoracic & Vascular Surgery',
-    degree: 'MBBS, DNB (Cardio Thoracic Surgery)',
-    focus: 'Cardiovascular Surgery, Adult Cardiac Care, Member EACTS & IACTS',
-    image: '/images/doctors/dr-niket-arora.jpg',
-    badge: 'Senior Consultant',
-    badgeColor: 'bg-red-50 text-red-700 border-red-200',
-    schedule: 'Prior Appointment Mandatory',
-  },
-  {
-    name: 'Dr. Panchanan Panigrahi',
-    institute: 'BHU Varanasi',
-    spec: 'Surgical Gastroenterology',
-    degree: 'MCH Surgical Gastroenterology (BHU), FIAGES',
-    focus: 'Advanced Endo, Laser, Laparoscopic & Complex GI Surgery',
-    image: '/images/doctors/dr-panchanan-panigrahi.jpg',
-    badge: 'MCH GI Surgery',
-    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    schedule: 'Regular Weekly Chamber',
-  },
-  {
-    name: 'Dr. Ayesha Sultana',
-    institute: 'MRCOG London',
-    spec: 'Gynecology & High-Risk Pregnancy',
-    degree: 'MBBS, MS (G&O), DNB, MRCOG (London)',
-    focus: 'High-Risk Pregnancy, Antenatal Diagnostics & Women’s Health',
-    image: '/images/doctors/dr-ayesha-sultana.jpg',
-    badge: 'MRCOG London',
-    badgeColor: 'bg-pink-50 text-pink-700 border-pink-200',
-    schedule: 'Visiting Consultant',
-  },
-  {
-    name: 'Dr. Archisman Haldar',
-    institute: 'AIIMS New Delhi / BBSR',
-    spec: 'Neurology & Neuro-Diagnostics',
-    degree: 'MBBS (AIIMS), MD (AIIMS Delhi), DM (AIIMS)',
-    focus: 'Epilepsy, Seizures, Stroke, Migraines & Peripheral Neuropathies',
-    image: '/images/doctors/dr-archisman-haldar.jpg',
-    badge: 'AIIMS DM Neurology',
-    badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-    schedule: 'Neurology Bay Supervision',
-  },
-  {
-    name: 'Dr. Samujjwal Das',
-    institute: 'Desun Hospital Kolkata',
-    spec: 'Head & Neck Oncosurgery',
-    degree: 'MBBS, MDS (Oral & Maxillofacial Surgery)',
-    focus: 'Oral, Facial, Maxillofacial & Head-Neck Tumor Evaluation',
-    image: '/images/doctors/dr-samujjwal-das.jpg',
-    badge: 'Oncosurgery Panel',
-    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    schedule: 'Scheduled Clinic',
-  },
-]
+function getInitials(name = '') {
+  return name
+    .replace(/^Dr\.\s*/i, '')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0].toUpperCase())
+    .join('');
+}
 
 export default function DoctorAffiliationSpotlight() {
+  const [doctors, setDoctors] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    getDoctors()
+      .then((data) => {
+        if (mounted && Array.isArray(data)) {
+          setDoctors(data);
+        }
+      })
+      .catch(() => {
+        if (mounted) setDoctors([]);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const featured = doctors.slice(0, 6);
+
   return (
     <section className="py-16 md:py-24 bg-gradient-to-b from-white/70 via-[#ebf5fe]/80 to-white/70 relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -89,7 +52,7 @@ export default function DoctorAffiliationSpotlight() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider mb-3">
               <Award size={13} className="text-rose-600" />
-              <span>Elite Specialist Medical Panel</span>
+              <span>Specialist Medical Panel</span>
             </div>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-black font-nunito text-slate-900 tracking-tight leading-tight">
               Consult Specialists From{' '}
@@ -98,7 +61,7 @@ export default function DoctorAffiliationSpotlight() {
               </span>
             </h2>
             <p className="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">
-              No need to travel to Kolkata or New Delhi for specialist medical opinions. Consult visiting surgeons and physicians from AIIMS, Manipal Hospitals, BHU, and SSKM right here in Keranitola, Midnapore.
+              Consult visiting surgeons and physicians right here in Keranitola, Midnapore. All profiles and schedules are synced live from our clinical database.
             </p>
           </div>
 
@@ -106,76 +69,106 @@ export default function DoctorAffiliationSpotlight() {
             to="/doctors"
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 px-5 py-3 rounded-xl transition-all shadow-md shrink-0 self-start md:self-auto"
           >
-            <span>View All 19 Specialists</span>
+            <span>{doctors.length > 0 ? `View All ${doctors.length} Specialists` : 'View Specialists'}</span>
             <ArrowRight size={14} />
           </Link>
         </div>
 
-        {/* Specialists Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
-          {TOP_SPECIALISTS.map((doc, idx) => (
-            <motion.div
-              key={doc.name}
-              initial={{ opacity: 0, y: 15 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4, delay: idx * 0.08 }}
-              className="bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-3xl p-6 transition-all hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between group"
-            >
-              <div>
-                {/* Doctor Header */}
-                <div className="flex items-start gap-4 mb-4">
-                  <div className="relative w-16 h-16 rounded-2xl overflow-hidden shrink-0 border-2 border-white shadow-md bg-white">
-                    <img
-                      src={doc.image}
-                      alt={doc.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
+        {/* Specialists Cards Grid (Strictly from MongoDB) */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="bg-white border border-slate-200 rounded-3xl p-6 h-52 animate-pulse" />
+            ))}
+          </div>
+        ) : featured.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center mb-10 shadow-xs">
+            <Stethoscope className="w-10 h-10 text-sky-500 mx-auto mb-3" />
+            <h3 className="font-bold text-slate-800 text-base mb-1">Specialist Chamber Directory</h3>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
+              Visiting specialist profiles are updated by the centre administrator. Call reception at{' '}
+              <a href="tel:9733525031" className="text-[#07478f] font-bold hover:underline">97335 25031</a>{' '}
+              for today’s chamber schedule.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+            {featured.map((doc, idx) => {
+              const photo = doc.imageUrl || doc.image;
+              const scheduleText =
+                Array.isArray(doc.schedule) && doc.schedule.length > 0
+                  ? `${doc.schedule[0].day}: ${doc.schedule[0].time}`
+                  : 'Consultation by Appointment';
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                      <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${doc.badgeColor}`}>
-                        {doc.badge}
-                      </span>
-                    </div>
-                    <h3 className="text-lg font-black font-nunito text-slate-900 group-hover:text-rose-600 transition-colors leading-tight">
-                      {doc.name}
-                    </h3>
-                    <p className="text-xs font-bold text-sky-700 leading-tight mt-0.5">
-                      {doc.spec}
-                    </p>
-                    <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                      {doc.degree}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Clinical Focus */}
-                <p className="text-xs text-slate-600 leading-relaxed mb-4 bg-white border border-slate-200/80 rounded-xl p-3 shadow-2xs">
-                  <strong className="text-slate-800 font-bold block mb-0.5 text-[11px]">Specialist Focus:</strong>
-                  {doc.focus}
-                </p>
-              </div>
-
-              {/* Card Footer: Schedule & Action */}
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
-                <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  {doc.schedule}
-                </span>
-
-                <Link
-                  to={`/book-consultation?doctor=${encodeURIComponent(doc.name)}`}
-                  className="font-bold text-rose-600 hover:text-rose-700 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1"
+              return (
+                <motion.div
+                  key={doc._id || doc.id || doc.name}
+                  initial={{ opacity: 0, y: 15 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.4, delay: idx * 0.08 }}
+                  className="bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-3xl p-6 transition-all hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between group"
                 >
-                  <span>Book Consultation</span>
-                  <ArrowRight size={13} />
-                </Link>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+                  <div>
+                    <div className="flex items-start gap-4 mb-4">
+                      {photo ? (
+                        <div className="relative w-16 h-16 rounded-2xl overflow-hidden shrink-0 border-2 border-white shadow-md bg-white">
+                          <img
+                            src={photo}
+                            alt={doc.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#07478f] to-sky-600 text-white flex items-center justify-center shrink-0 border-2 border-white shadow-md font-black text-lg">
+                          {getInitials(doc.name)}
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        {doc.experience && (
+                          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border bg-sky-50 text-sky-700 border-sky-200 inline-block mb-1">
+                            {doc.experience}
+                          </span>
+                        )}
+                        <h3 className="text-lg font-black font-nunito text-slate-900 group-hover:text-rose-600 transition-colors leading-tight">
+                          {doc.name}
+                        </h3>
+                        <p className="text-xs font-bold text-sky-700 leading-tight mt-0.5">
+                          {doc.specialization}
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
+                          {doc.qualification}
+                        </p>
+                      </div>
+                    </div>
+
+                    {doc.about && (
+                      <p className="text-xs text-slate-600 leading-relaxed mb-4 bg-white border border-slate-200/80 rounded-xl p-3 shadow-2xs line-clamp-3">
+                        {doc.about}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs gap-2">
+                    <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 truncate">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="truncate">{scheduleText}</span>
+                    </span>
+
+                    <Link
+                      to={`/book-consultation?doctor=${encodeURIComponent(doc.name)}`}
+                      className="font-bold text-rose-600 hover:text-rose-700 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1 shrink-0"
+                    >
+                      <span>Book Consultation</span>
+                      <ArrowRight size={13} />
+                    </Link>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Institution Affiliation Bar */}
         <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
@@ -188,7 +181,7 @@ export default function DoctorAffiliationSpotlight() {
                 Official Visiting Chamber Schedule at Keranitola
               </h4>
               <p className="text-xs text-slate-300 mt-0.5">
-                Chamber schedules are updated daily. Call reception at 097335 25031 / 96473 93949 to secure your consultation token.
+                Chamber schedules are updated regularly. Call reception at 097335 25031 / 96473 93949 to secure your consultation token.
               </p>
             </div>
           </div>
@@ -202,5 +195,5 @@ export default function DoctorAffiliationSpotlight() {
         </div>
       </div>
     </section>
-  )
+  );
 }

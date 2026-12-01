@@ -1118,7 +1118,9 @@ export default function AdminDashboardPage() {
                                 {t.category}
                               </span>
                             </td>
-                            <td className="px-6 py-4 font-bold text-sky-600">₹{t.price}</td>
+                            <td className="px-6 py-4 font-bold text-sky-600">
+                              {Number(t.price) > 0 ? `₹${t.price}` : <span className="text-xs text-rose-600 font-semibold">On Enquiry</span>}
+                            </td>
                             <td className="px-6 py-4 text-xs text-slate-500">{t.turnaround}</td>
                             <td className="px-6 py-4 text-xs text-slate-500">{t.sampleType || 'Blood'}</td>
                             <td className="px-6 py-4 text-right space-x-2">
@@ -1244,7 +1246,7 @@ export default function AdminDashboardPage() {
                       value={doctorForm.name}
                       onChange={(e) => setDoctorForm({ ...doctorForm, name: e.target.value })}
                       required
-                      placeholder="e.g. Dr. D. A. Khan"
+                      placeholder="Enter doctor full name"
                       className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm"
                     />
                   </div>

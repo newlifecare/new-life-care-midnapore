@@ -1,51 +1,17 @@
 import { Notice } from '../models/model.notice.js';
 
-const DEFAULT_NOTICES = [
-  {
-    title: 'Free Blood Sugar & BP Screening Camp',
-    content: 'Join our free community health screening this Sunday from 8:00 AM to 1:00 PM at New Life Care Centre, Keranitola.',
-    type: 'camp',
-    isActive: true,
-    priority: 3,
-    link: '/contact',
-  },
-  {
-    title: '24/7 Doorstep Sample Collection Active',
-    content: 'Patients requiring morning fasting tests can book doorstep collection anytime across Midnapore town. Call 097335 25031.',
-    type: 'info',
-    isActive: true,
-    priority: 2,
-    link: '/book-collection',
-  },
-];
-
-export const seedDefaultNotices = async () => {
-  try {
-    const count = await Notice.countDocuments();
-    if (count === 0) {
-      await Notice.insertMany(DEFAULT_NOTICES);
-      console.log('📢 Seeded initial announcements into MongoDB.');
-    }
-  } catch (error) {
-    console.warn('⚠️ Could not seed notices:', error.message);
-  }
-};
-
 /**
- * Get active notices for public frontend banner
+ * Get active notices for public frontend banner (strictly from MongoDB)
  */
 export const getActiveNotices = async (req, res) => {
   try {
     const notices = await Notice.find({ isActive: true })
       .sort({ priority: -1, createdAt: -1 })
       .lean();
-    if (notices.length > 0) {
-      return res.json({ success: true, data: notices });
-    }
-    return res.json({ success: true, data: DEFAULT_NOTICES });
+    return res.json({ success: true, data: notices });
   } catch (error) {
     console.error('[getActiveNotices]', error);
-    return res.json({ success: true, data: DEFAULT_NOTICES });
+    return res.status(500).json({ success: false, message: 'Error loading notices', data: [] });
   }
 };
 
