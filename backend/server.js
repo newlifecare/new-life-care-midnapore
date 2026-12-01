@@ -59,6 +59,7 @@ app.use(middlewareRateLimiter);
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 app.use('/api/bookings', routeBooking);
+app.use('/api/public/booking', routeBooking);
 app.use('/api/reports', routeReports);
 app.use('/api/tests', routeTests);
 app.use('/api/contact', routeContact);

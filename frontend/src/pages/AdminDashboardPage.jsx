@@ -29,9 +29,12 @@ import {
   X,
   Search,
   ChevronDown,
+  QrCode,
+  Copy,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PageTransition from '../components/PageTransition'
+import BarcodeBadge from '../components/BarcodeBadge'
 import {
   getAdminStats,
   getDoctors,
@@ -73,6 +76,7 @@ export default function AdminDashboardPage() {
   const [testCategoryFilter, setTestCategoryFilter] = useState('ALL')
   const [testSearchTerm, setTestSearchTerm] = useState('')
   const [loadingData, setLoadingData] = useState(false)
+  const [selectedBookingBarcode, setSelectedBookingBarcode] = useState(null)
 
   // Modals & form state
   const [doctorModalOpen, setDoctorModalOpen] = useState(false)
@@ -894,11 +898,11 @@ export default function AdminDashboardPage() {
                   <table className="w-full text-left text-sm">
                     <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
                       <tr>
+                        <th className="px-6 py-4">Booking / Barcode ID</th>
                         <th className="px-6 py-4">Patient & Phone</th>
                         <th className="px-6 py-4">Type</th>
                         <th className="px-6 py-4">Appointment Date/Slot</th>
                         <th className="px-6 py-4">Doctor / Address / Tests</th>
-                        <th className="px-6 py-4">LIS Ref</th>
                         <th className="px-6 py-4">Status</th>
                         <th className="px-6 py-4">Actions</th>
                       </tr>
@@ -911,10 +915,49 @@ export default function AdminDashboardPage() {
                           </td>
                         </tr>
                       ) : (
-                        bookings.map((b) => (
+                        bookings.map((b) => {
+                          const publicCode = b.bookingId || b._id;
+                          return (
                           <tr key={b._id} className="hover:bg-slate-50/50">
                             <td className="px-6 py-4">
-                              <p className="font-bold text-slate-800">{b.patientName}</p>
+                              <div className="flex flex-col items-start gap-1.5">
+                                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#07478f] bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg">
+                                  {publicCode}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(publicCode);
+                                      toast.success(`Copied ${publicCode}`);
+                                    }}
+                                    title="Copy Booking ID"
+                                    className="text-sky-500 hover:text-sky-700 cursor-pointer"
+                                  >
+                                    <Copy className="w-3 h-3" />
+                                  </button>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedBookingBarcode(b)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#07478f] underline cursor-pointer"
+                                >
+                                  <QrCode className="w-3 h-3" /> View Barcode
+                                </button>
+                                {b.lisReferenceId && (
+                                  <span className="text-[10px] font-mono text-slate-400">
+                                    LIS: {b.lisReferenceId}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4">
+                              <p className="font-bold text-slate-800">
+                                {b.title ? `${b.title} ` : ''}{b.patientName}
+                              </p>
+                              {(b.age || b.gender) && (
+                                <p className="text-[11px] text-slate-500">
+                                  {b.age ? `${b.age} ${b.ageUnit || 'Yrs'}` : ''}{b.age && b.gender ? ' • ' : ''}{b.gender || ''}
+                                </p>
+                              )}
                               <a href={`tel:${b.phone}`} className="text-xs text-sky-600 hover:underline">
                                 {b.phone}
                               </a>
@@ -937,16 +980,15 @@ export default function AdminDashboardPage() {
                               <p className="text-slate-400">{b.preferredTimeSlot}</p>
                             </td>
                             <td className="px-6 py-4 text-xs text-slate-600 max-w-xs">
-                              {b.doctorName && <p><strong>Doctor:</strong> {b.doctorName}</p>}
+                              {(b.referedDr || b.doctorName) && (
+                                <p><strong>Ref / Doctor:</strong> {b.doctorName || b.referedDr}</p>
+                              )}
                               {b.address && <p><strong>Address:</strong> {b.address}</p>}
                               {Array.isArray(b.testsRequested) && b.testsRequested.length > 0 && (
                                 <p className="truncate text-slate-500">
                                   <strong>Tests:</strong> {b.testsRequested.join(', ')}
                                 </p>
                               )}
-                            </td>
-                            <td className="px-6 py-4 text-xs font-mono text-slate-500">
-                              {b.lisReferenceId || 'Pending'}
                             </td>
                             <td className="px-6 py-4">
                               <span
@@ -974,7 +1016,8 @@ export default function AdminDashboardPage() {
                               </select>
                             </td>
                           </tr>
-                        ))
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -1605,6 +1648,52 @@ export default function AdminDashboardPage() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Booking Barcode Preview Modal (For LIS Reception Scan) */}
+      <AnimatePresence>
+        {selectedBookingBarcode && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-center relative"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedBookingBarcode(null)}
+                className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <h3 className="text-lg font-bold text-slate-800 mb-1">
+                {selectedBookingBarcode.title ? `${selectedBookingBarcode.title} ` : ''}
+                {selectedBookingBarcode.patientName}
+              </h3>
+              <p className="text-xs text-slate-500 mb-5">
+                {selectedBookingBarcode.age ? `${selectedBookingBarcode.age} ${selectedBookingBarcode.ageUnit || 'Years'} • ` : ''}
+                {selectedBookingBarcode.gender || 'Patient'} • {selectedBookingBarcode.phone}
+              </p>
+
+              <div className="flex justify-center mb-5">
+                <BarcodeBadge
+                  value={selectedBookingBarcode.bookingId || selectedBookingBarcode._id}
+                  label="Scan at LIS Reception Desk"
+                />
+              </div>
+
+              {Array.isArray(selectedBookingBarcode.testsRequested) &&
+                selectedBookingBarcode.testsRequested.length > 0 && (
+                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-left text-xs text-slate-600 max-h-32 overflow-y-auto">
+                    <p className="font-bold text-slate-700 mb-1">Requested Tests:</p>
+                    <p>{selectedBookingBarcode.testsRequested.join(', ')}</p>
+                  </div>
+                )}
             </motion.div>
           </div>
         )}

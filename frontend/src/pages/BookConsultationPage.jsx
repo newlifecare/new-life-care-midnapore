@@ -20,6 +20,7 @@ import {
 import { createBooking, getDoctors } from '../services/api';
 import PageTransition from '../components/PageTransition';
 import PageHero from '../components/PageHero';
+import BarcodeBadge from '../components/BarcodeBadge';
 
 // ─── Fallback Data ────────────────────────────────────────────────────────────
 
@@ -57,7 +58,7 @@ const TIME_SLOTS = [
   '7:00 PM – 8:00 PM',
 ];
 
-const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
+const GENDER_OPTIONS = ['Male', 'Female', 'Transgender'];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -389,9 +390,11 @@ function SuccessCard({ bookingId }) {
         Your appointment has been successfully booked.
       </p>
       {bookingId && (
-        <div className="inline-block bg-sky-50 border border-sky-200 rounded-xl px-6 py-3 mb-6">
-          <p className="text-xs text-sky-500 font-semibold uppercase tracking-wide">Booking ID</p>
-          <p className="text-sky-700 font-bold text-lg mt-0.5">{bookingId}</p>
+        <div className="mb-6 flex justify-center">
+          <BarcodeBadge
+            value={bookingId}
+            label="Booking Serial & Scannable Barcode"
+          />
         </div>
       )}
       <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-left max-w-sm mx-auto">

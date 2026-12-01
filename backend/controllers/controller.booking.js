@@ -1,11 +1,231 @@
+import mongoose from 'mongoose';
+import jwt from 'jsonwebtoken';
 import { Booking } from '../models/model.booking.js';
+import { TestItem } from '../models/model.test.js';
 import { sendLifeCareBooking, isLifeCareConfigured } from '../utils/service.lifecareserver.js';
+
+const VALID_TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
+
+// ─── Normalization Helpers ────────────────────────────────────────────────────
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function cleanMobile10(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+function normalizeGender(rawGender) {
+  const val = String(rawGender || '').trim().toLowerCase();
+  if (val === 'f' || val === 'female') return 'Female';
+  if (val === 'o' || val === 'other' || val === 'transgender') return 'Transgender';
+  return 'Male';
+}
+
+function normalizeAgeUnit(rawUnit) {
+  const val = String(rawUnit || '').trim().toLowerCase();
+  if (val === 'months' || val === 'month') return 'Months';
+  if (val === 'days' || val === 'day') return 'Days';
+  return 'Years';
+}
+
+function resolveTitle(explicitTitle, gender) {
+  const trimmed = String(explicitTitle || '').trim();
+  if (trimmed) {
+    const matched = VALID_TITLES.find((t) => t.toLowerCase() === trimmed.toLowerCase());
+    if (matched) return matched;
+  }
+  return gender === 'Female' ? 'Mrs' : 'Mr';
+}
+
+function formatYyyyMmDd(dateInput) {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  if (Number.isNaN(d.getTime())) {
+    return new Date().toISOString().split('T')[0];
+  }
+  return d.toISOString().split('T')[0];
+}
+
+function normalizeLisTestType(rawType, testId = '') {
+  const val = String(rawType || '').trim().toUpperCase();
+  if (val === 'TEST') return 'TEST';
+  if (val === 'PROFILE' || val === 'PROF') return 'PROF';
+  if (val === 'PACKAGE' || val === 'PKG') return 'PKG';
+  if (val === 'TEMPLATE') return 'TEMPLATE';
+
+  const idUpper = String(testId || '').trim().toUpperCase();
+  if (idUpper.startsWith('TPT')) return 'TEMPLATE';
+  if (idUpper.startsWith('P')) return 'PROF';
+  if (idUpper.startsWith('K')) return 'PKG';
+  return 'TEST';
+}
+
+/**
+ * Generates a unique barcode-friendly Booking ID like BK-2026-4821.
+ */
+async function generateUniqueBookingId() {
+  const year = new Date().getFullYear();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    const candidate = `BK-${year}-${rand}`;
+    try {
+      const exists = await Booking.exists({ bookingId: candidate });
+      if (!exists) return candidate;
+    } catch {
+      return candidate;
+    }
+  }
+  return `BK-${year}-${Date.now().toString().slice(-6)}`;
+}
+
+/**
+ * Resolves incoming test items against MongoDB TestItem master catalog
+ * so LIS always receives exact Master Catalog IDs and normalized types.
+ */
+async function resolveStructuredTests(candidateTests) {
+  if (!Array.isArray(candidateTests) || candidateTests.length === 0) {
+    return [];
+  }
+
+  const rawItems = candidateTests.map((t) => {
+    if (typeof t === 'string') {
+      return { id: '', name: t.trim(), type: '', price: 0 };
+    }
+    return {
+      id: String(t.testCode || t.testId || t.id || '').trim(),
+      name: String(t.name || t.TEST_NAME || '').trim(),
+      type: String(t.type || t.Type || t.testType || '').trim(),
+      price: Number(t.price || t.TEST_PRICE || 0) || 0,
+    };
+  });
+
+  // Lookup matching master items from MongoDB in one batch
+  let catalogDocs = [];
+  try {
+    const codes = rawItems.map((i) => i.id).filter(Boolean);
+    const names = rawItems.map((i) => i.name).filter(Boolean);
+    if (codes.length > 0 || names.length > 0) {
+      catalogDocs = await TestItem.find({
+        $or: [
+          ...(codes.length > 0 ? [{ testCode: { $in: codes } }] : []),
+          ...(names.length > 0 ? [{ name: { $in: names } }] : []),
+        ],
+      })
+        .select('testCode name testType price')
+        .lean();
+    }
+  } catch (err) {
+    console.warn('[Booking Tests Lookup] Could not query TestItem:', err.message);
+  }
+
+  const byCode = new Map();
+  const byName = new Map();
+  for (const doc of catalogDocs) {
+    if (doc.testCode) byCode.set(doc.testCode.toLowerCase(), doc);
+    if (doc.name) byName.set(doc.name.toLowerCase(), doc);
+  }
+
+  return rawItems
+    .filter((i) => i.name || i.id)
+    .map((item) => {
+      const master =
+        (item.id && byCode.get(item.id.toLowerCase())) ||
+        (item.name && byName.get(item.name.toLowerCase())) ||
+        null;
+
+      const resolvedId = master?.testCode || item.id || '';
+      const resolvedName = master?.name || item.name || resolvedId || 'Diagnostic Test';
+      const resolvedType = normalizeLisTestType(master?.testType || item.type, resolvedId);
+      const resolvedPrice = item.price || master?.price || 0;
+
+      return {
+        type: resolvedType,
+        id: resolvedId,
+        name: resolvedName,
+        price: resolvedPrice,
+      };
+    });
+}
+
+/**
+ * Formats a MongoDB Booking document into the exact LIS External Booking API schema.
+ */
+function formatBookingForLIS(booking) {
+  const gender = normalizeGender(booking.gender);
+  const title = resolveTitle(booking.title, gender);
+  const tests =
+    Array.isArray(booking.tests) && booking.tests.length > 0
+      ? booking.tests.map((t) => ({
+          type: normalizeLisTestType(t.type, t.id),
+          id: String(t.id || ''),
+          name: String(t.name || ''),
+        }))
+      : (booking.testsRequested || []).map((name) => ({
+          type: 'TEST',
+          id: '',
+          name: String(name),
+        }));
+
+  return {
+    STATUS: 'SUCCESS',
+    bookingId: booking.bookingId || booking._id.toString(),
+    patient: {
+      title,
+      name: booking.patientName,
+      mobile: cleanMobile10(booking.phone),
+      age: Number(booking.age) || 0,
+      age_unit: booking.ageUnit || 'Years',
+      gender,
+      regDate: formatYyyyMmDd(booking.preferredDate || booking.createdAt),
+      collectionType:
+        booking.collectionType ||
+        (booking.type === 'sample_collection' ? 'Home Collection' : 'Inside'),
+      referedDr: booking.referedDr || booking.doctorName || 'Self',
+      branch: booking.branch || '0',
+      address: booking.address || '',
+      email: booking.email || '',
+    },
+    tests,
+  };
+}
+
+/**
+ * Verifies BOOKING_API_KEY (or Admin JWT) when BOOKING_API_KEY is configured in .env.
+ */
+function isAuthorizedExternalFetch(req) {
+  const configuredKey = (process.env.BOOKING_API_KEY || '').trim();
+  if (!configuredKey) return true;
+
+  const headerApiKey = req.headers['x-api-key'];
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+
+  if (headerApiKey === configuredKey || bearerToken === configuredKey) {
+    return true;
+  }
+
+  // Also allow authenticated admin dashboard requests
+  if (bearerToken) {
+    try {
+      const secret = process.env.JWT_SECRET || 'newlifecare_jwt_secret_key_2024_secure_midnapore';
+      jwt.verify(bearerToken, secret);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
 
 // ─── Create Booking (Consultation or Home Sample Collection) ─────────────────
 export const createBooking = async (req, res) => {
   try {
     const {
       type = 'sample_collection',
+      title: rawTitle,
       fullName,
       patientName: rawPatientName,
       phone,
@@ -13,7 +233,14 @@ export const createBooking = async (req, res) => {
       mobile2,
       email,
       age,
-      gender,
+      ageUnit: rawAgeUnit,
+      age_unit,
+      gender: rawGender,
+      collectionType: rawCollectionType,
+      sampleType,
+      referedDr: rawReferedDr,
+      referredBy,
+      branch,
       department,
       doctor,
       doctorName: rawDoctorName,
@@ -26,26 +253,20 @@ export const createBooking = async (req, res) => {
       testsRequested: rawTests,
       tests,
       totalPrice,
-      totalAmount,
+      totalAmount: rawTotalAmount,
       notes,
       instructions,
       prescriptionUrl,
       prescriptionExtension,
     } = req.body;
 
-    // Normalize field names
     const patientName = (rawPatientName || fullName || '').trim();
-    const primaryPhone = String(phone || mobile || '').trim();
+    const primaryPhone = cleanMobile10(phone || mobile || '') || String(phone || mobile || '').trim();
     const preferredDate = rawPreferredDate || date;
     const preferredTimeSlot = rawPreferredTimeSlot || timeSlot || 'Morning Slot (8:00 AM – 11:00 AM)';
     const doctorName = rawDoctorName || doctor || null;
     const bookingNotes = notes || instructions || '';
     const fullAddress = address ? (city ? `${address}, ${city}` : address) : '';
-
-    const candidateTests = rawTests || tests || [];
-    const testsRequested = Array.isArray(candidateTests)
-      ? candidateTests.map((t) => (typeof t === 'string' ? t : t.name || t.id || 'Diagnostic Test'))
-      : [];
 
     if (!patientName || !primaryPhone) {
       return res.status(400).json({
@@ -54,66 +275,93 @@ export const createBooking = async (req, res) => {
       });
     }
 
-    // 1. Save booking in local MongoDB database
-    let bookingId = `NLC-${Date.now().toString().slice(-6)}`;
+    const gender = normalizeGender(rawGender);
+    const title = resolveTitle(rawTitle, gender);
+    const ageUnit = normalizeAgeUnit(rawAgeUnit || age_unit);
+    const numericAge = age !== undefined && age !== '' ? Number(age) : undefined;
+    const collectionType =
+      rawCollectionType ||
+      sampleType ||
+      (type === 'sample_collection' ? 'Home Collection' : 'Inside');
+    const referedDr = (rawReferedDr || referredBy || doctorName || 'Self').trim();
+
+    const candidateTests = rawTests || tests || [];
+    const structuredTests = await resolveStructuredTests(candidateTests);
+    const testsRequested = structuredTests.map((t) => t.name);
+    const computedTotal =
+      Number(rawTotalAmount || totalPrice || 0) ||
+      structuredTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
+
+    // 1. Generate unique barcode-friendly Booking ID & save in MongoDB
+    const bookingId = await generateUniqueBookingId();
     let lisBookingId = `LIS-${Date.now().toString(36).toUpperCase()}`;
+    let savedDoc = null;
 
     try {
       const booking = new Booking({
+        bookingId,
         type,
+        title,
         patientName,
         phone: primaryPhone,
         email: email || undefined,
-        age: age ? Number(age) : undefined,
-        gender: gender || undefined,
+        age: numericAge,
+        ageUnit,
+        gender,
+        collectionType,
+        referedDr,
+        branch: branch || '0',
         department: department || undefined,
         doctorName: doctorName || undefined,
         preferredDate: preferredDate ? new Date(preferredDate) : new Date(),
         preferredTimeSlot,
         address: fullAddress,
+        tests: structuredTests,
         testsRequested,
+        totalAmount: computedTotal,
         notes: bookingNotes,
         lisReferenceId: lisBookingId,
       });
 
-      const savedBooking = await booking.save();
-      bookingId = savedBooking._id.toString();
+      savedDoc = await booking.save();
     } catch (dbErr) {
-      console.warn('[Booking DB] Failed to save in MongoDB, continuing with memory reference:', dbErr.message);
+      console.warn('[Booking DB] Failed to save in MongoDB:', dbErr.message);
     }
 
     // 2. Forward request to New Life Care LIS server via SEND_BOOKING
     if (isLifeCareConfigured()) {
       try {
-        const formattedTests = Array.isArray(candidateTests) && candidateTests.length > 0
-          ? candidateTests.map((t) => ({
-              testId: String(t.testId || t.id || t.testCode || ''),
-              name: String(t.name || (typeof t === 'string' ? t : 'Diagnostic Test')),
-              price: String(t.price || '0'),
-            }))
-          : '';
+        const formattedTests =
+          structuredTests.length > 0
+            ? structuredTests.map((t) => ({
+                testId: t.id,
+                name: t.name,
+                price: String(t.price || '0'),
+              }))
+            : '';
 
         const lisPayload = {
+          bookingId,
           patientName,
           mobile: primaryPhone,
           mobile2: String(mobile2 || '').trim(),
           email: String(email || '').trim(),
           address: fullAddress,
-          notes: bookingNotes,
+          notes: bookingNotes ? `Booking ID: ${bookingId} | ${bookingNotes}` : `Booking ID: ${bookingId}`,
           tests: formattedTests,
-          totalAmount: String(totalAmount || totalPrice || '0'),
+          totalAmount: String(computedTotal || '0'),
           prescriptionUrl: String(prescriptionUrl || ''),
           prescriptionExtension: String(prescriptionExtension || ''),
         };
 
-        console.log('[Booking LIS] Forwarding SEND_BOOKING to LIS server:', lisPayload.patientName, lisPayload.mobile);
+        console.log('[Booking LIS] Forwarding SEND_BOOKING:', bookingId, lisPayload.patientName);
         const lisResponse = await sendLifeCareBooking(lisPayload);
 
         if (lisResponse?.bookingId) {
           lisBookingId = lisResponse.bookingId;
-          try {
-            await Booking.findByIdAndUpdate(bookingId, { lisReferenceId: lisBookingId });
-          } catch (_) {}
+          if (savedDoc?._id) {
+            await Booking.findByIdAndUpdate(savedDoc._id, { lisReferenceId: lisBookingId }).catch(() => {});
+          }
           console.log('[Booking LIS] ✅ Confirmed LIS booking ID:', lisBookingId);
         }
       } catch (lisErr) {
@@ -121,20 +369,37 @@ export const createBooking = async (req, res) => {
       }
     }
 
+    const lisFormatted = savedDoc
+      ? formatBookingForLIS(savedDoc)
+      : formatBookingForLIS({
+          bookingId,
+          type,
+          title,
+          patientName,
+          phone: primaryPhone,
+          email,
+          age: numericAge,
+          ageUnit,
+          gender,
+          collectionType,
+          referedDr,
+          branch: branch || '0',
+          preferredDate: preferredDate || new Date(),
+          address: fullAddress,
+          tests: structuredTests,
+          testsRequested,
+        });
+
     return res.status(201).json({
       success: true,
-      message: type === 'sample_collection'
-        ? 'Home sample collection booked successfully. Our team will contact you shortly!'
-        : 'Doctor consultation scheduled successfully.',
+      STATUS: 'SUCCESS',
+      message:
+        type === 'sample_collection'
+          ? 'Home sample collection booked successfully. Our team will contact you shortly!'
+          : 'Doctor consultation scheduled successfully.',
       bookingId,
       lisBookingId,
-      data: {
-        patientName,
-        phone: primaryPhone,
-        type,
-        date: preferredDate,
-        timeSlot: preferredTimeSlot,
-      },
+      ...lisFormatted,
     });
   } catch (error) {
     console.error('[createBooking]', error);
@@ -142,15 +407,56 @@ export const createBooking = async (req, res) => {
   }
 };
 
-// ─── Get Booking by ID ────────────────────────────────────────────────────────
+// ─── Get Booking by ID (LIS External Pull API + Barcode Lookup) ──────────────
+// Supports:
+//   GET /api/bookings/:id
+//   GET /api/bookings?id=<bookingId>
+//   GET /api/public/booking?id=<bookingId>
 export const getBookingById = async (req, res) => {
   try {
-    const booking = await Booking.findById(req.params.id);
-    if (!booking) {
-      return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (!isAuthorizedExternalFetch(req)) {
+      return res.status(401).json({
+        STATUS: 'UNAUTHORIZED',
+        success: false,
+        message: 'Invalid or missing BOOKING_API_KEY',
+      });
     }
-    return res.json({ success: true, data: booking });
+
+    const lookupId = String(req.params.id || req.query.id || req.query.bookingId || '').trim();
+    if (!lookupId) {
+      return res.status(400).json({
+        STATUS: 'ERROR',
+        success: false,
+        message: 'Booking ID is required',
+      });
+    }
+
+    let booking = await Booking.findOne({
+      $or: [
+        { bookingId: new RegExp(`^${escapeRegex(lookupId)}$`, 'i') },
+        { lisReferenceId: new RegExp(`^${escapeRegex(lookupId)}$`, 'i') },
+      ],
+    }).lean();
+
+    if (!booking && mongoose.Types.ObjectId.isValid(lookupId)) {
+      booking = await Booking.findById(lookupId).lean();
+    }
+
+    if (!booking) {
+      return res.status(404).json({
+        STATUS: 'NOT_FOUND',
+        success: false,
+        message: 'Booking not found',
+      });
+    }
+
+    return res.status(200).json(formatBookingForLIS(booking));
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    console.error('[getBookingById]', error);
+    return res.status(500).json({
+      STATUS: 'ERROR',
+      success: false,
+      message: error.message,
+    });
   }
 };

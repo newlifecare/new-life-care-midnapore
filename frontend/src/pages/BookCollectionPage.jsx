@@ -15,10 +15,13 @@ import {
   FlaskConical,
   X,
   Info,
+  Users,
+  Stethoscope,
 } from 'lucide-react';
 import { createBooking, getTestCatalog } from '../services/api';
 import PageTransition from '../components/PageTransition';
 import PageHero from '../components/PageHero';
+import BarcodeBadge from '../components/BarcodeBadge';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -80,16 +83,18 @@ function SuccessCard({ bookingId }) {
         Our trained technician will visit your address at your preferred time.
       </p>
       {bookingId && (
-        <div className="inline-block bg-sky-50 border border-sky-200 rounded-xl px-6 py-3 mb-6">
-          <p className="text-xs text-sky-500 font-semibold uppercase tracking-wide">Booking ID</p>
-          <p className="text-sky-700 font-bold text-lg mt-0.5">{bookingId}</p>
+        <div className="mb-6 flex justify-center">
+          <BarcodeBadge
+            value={bookingId}
+            label="Booking Serial & Scannable Barcode"
+          />
         </div>
       )}
       <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-left max-w-sm mx-auto">
         <p className="text-sky-800 text-sm font-semibold mb-1">Instructions</p>
         <ul className="text-sky-700 text-sm space-y-1 list-disc list-inside">
+          <li>Keep your Booking ID / Barcode slip handy for sample verification.</li>
           <li>Please fast for at least 8–10 hours if required.</li>
-          <li>Keep your Aadhaar/ID ready for verification.</li>
           <li>Our team will call you 30 minutes before arrival.</li>
           <li>For queries: <a href="tel:9733525031" className="underline font-semibold">97335 25031</a></li>
         </ul>
@@ -100,10 +105,19 @@ function SuccessCard({ bookingId }) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+const TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
+const GENDERS = ['Male', 'Female', 'Transgender'];
+const AGE_UNITS = ['Years', 'Months', 'Days'];
+
 const INITIAL_FORM = {
+  title: 'Mr',
   fullName: '',
+  age: '',
+  ageUnit: 'Years',
+  gender: '',
   phone: '',
   email: '',
+  referedDr: '',
   address: '',
   city: '',
   date: '',
@@ -149,7 +163,15 @@ export default function BookCollectionPage() {
   const totalPrice = selectedTests.reduce((acc, t) => acc + (Number(t.price) || 0), 0);
 
   const handleChange = (field, value) => {
-    setForm((p) => ({ ...p, [field]: value }));
+    setForm((p) => {
+      const next = { ...p, [field]: value };
+      if (field === 'gender' && (p.title === 'Mr' || p.title === 'Mrs' || p.title === 'Ms' || !p.title)) {
+        if (value === 'Female') next.title = 'Mrs';
+        else if (value === 'Male') next.title = 'Mr';
+        else if (value === 'Transgender') next.title = 'Ms';
+      }
+      return next;
+    });
     if (errors[field]) setErrors((p) => ({ ...p, [field]: '' }));
   };
 
@@ -175,6 +197,10 @@ export default function BookCollectionPage() {
   const validate = () => {
     const errs = {};
     if (!form.fullName.trim()) errs.fullName = 'Full name is required.';
+    if (form.age === '' || Number(form.age) < 0 || Number(form.age) > 120 || Number.isNaN(Number(form.age))) {
+      errs.age = 'Valid numeric age is required.';
+    }
+    if (!form.gender) errs.gender = 'Please select gender.';
     if (!form.phone.trim()) errs.phone = 'Phone number is required.';
     else if (!/^\d{10}$/.test(form.phone.trim())) errs.phone = 'Enter a valid 10-digit number.';
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
@@ -200,9 +226,13 @@ export default function BookCollectionPage() {
     try {
       const payload = {
         type: 'sample_collection',
+        collectionType: 'Home Collection',
         ...form,
+        referedDr: form.referedDr.trim() || 'Self',
         testsRequested: selectedTests.map((t) => ({
-          id: t.id || t._id,
+          id: t.testCode || t.id || t._id,
+          testCode: t.testCode || t.id || '',
+          type: t.type || t.Type || 'Test',
           name: t.name,
           price: t.price,
           category: t.category,
@@ -210,7 +240,7 @@ export default function BookCollectionPage() {
         totalPrice,
       };
       const result = await createBooking(payload);
-      setBookingId(result?.bookingId || result?.id || 'HC' + Date.now());
+      setBookingId(result?.bookingId || result?.id || 'BK-' + Date.now().toString().slice(-6));
       setSuccess(true);
       toast.success('Home collection booked!');
     } catch (err) {
@@ -252,8 +282,24 @@ export default function BookCollectionPage() {
                 <h2 className="text-lg font-bold text-slate-700 mb-5 flex items-center gap-2">
                   <User className="w-5 h-5 text-sky-500" /> Personal Details
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className="sm:col-span-2">
+                <div className="grid grid-cols-1 sm:grid-cols-6 gap-5">
+                  <div className="sm:col-span-1">
+                    <FormInput label="Title" error={errors.title}>
+                      <select
+                        value={form.title}
+                        onChange={(e) => handleChange('title', e.target.value)}
+                        className={`${inputBase} px-3 appearance-none cursor-pointer border-slate-200 bg-white`}
+                      >
+                        {TITLES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </FormInput>
+                  </div>
+
+                  <div className="sm:col-span-5">
                     <FormInput label="Full Name" required icon={User} error={errors.fullName}>
                       <input
                         type="text"
@@ -267,30 +313,94 @@ export default function BookCollectionPage() {
                     </FormInput>
                   </div>
 
-                  <FormInput label="Phone Number" required icon={Phone} error={errors.phone}>
-                    <input
-                      type="tel"
-                      placeholder="10-digit mobile number"
-                      value={form.phone}
-                      onChange={(e) => handleChange('phone', e.target.value)}
-                      maxLength={10}
-                      className={`${inputBase} pl-9 pr-3 ${
-                        errors.phone ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                      }`}
-                    />
-                  </FormInput>
+                  <div className="sm:col-span-2">
+                    <FormInput label="Age" required error={errors.age}>
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          max={120}
+                          placeholder="e.g. 34"
+                          value={form.age}
+                          onChange={(e) => handleChange('age', e.target.value)}
+                          className={`${inputBase} px-3 w-full ${
+                            errors.age ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                          }`}
+                        />
+                        <select
+                          value={form.ageUnit}
+                          onChange={(e) => handleChange('ageUnit', e.target.value)}
+                          className={`${inputBase} px-2.5 w-28 shrink-0 appearance-none cursor-pointer border-slate-200 bg-white`}
+                        >
+                          {AGE_UNITS.map((u) => (
+                            <option key={u} value={u}>
+                              {u}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </FormInput>
+                  </div>
 
-                  <FormInput label="Email Address" icon={Mail} error={errors.email}>
-                    <input
-                      type="email"
-                      placeholder="Optional"
-                      value={form.email}
-                      onChange={(e) => handleChange('email', e.target.value)}
-                      className={`${inputBase} pl-9 pr-3 ${
-                        errors.email ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                      }`}
-                    />
-                  </FormInput>
+                  <div className="sm:col-span-2">
+                    <FormInput label="Gender" required icon={Users} error={errors.gender}>
+                      <select
+                        value={form.gender}
+                        onChange={(e) => handleChange('gender', e.target.value)}
+                        className={`${inputBase} pl-9 pr-3 appearance-none cursor-pointer bg-white ${
+                          errors.gender ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                        }`}
+                      >
+                        <option value="">Select gender</option>
+                        {GENDERS.map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                    </FormInput>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <FormInput label="Referred By Doctor" icon={Stethoscope} error={errors.referedDr}>
+                      <input
+                        type="text"
+                        placeholder="Self (if not referred)"
+                        value={form.referedDr}
+                        onChange={(e) => handleChange('referedDr', e.target.value)}
+                        className={`${inputBase} pl-9 pr-3 border-slate-200`}
+                      />
+                    </FormInput>
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <FormInput label="Phone Number" required icon={Phone} error={errors.phone}>
+                      <input
+                        type="tel"
+                        placeholder="10-digit mobile number"
+                        value={form.phone}
+                        onChange={(e) => handleChange('phone', e.target.value)}
+                        maxLength={10}
+                        className={`${inputBase} pl-9 pr-3 ${
+                          errors.phone ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                        }`}
+                      />
+                    </FormInput>
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <FormInput label="Email Address" icon={Mail} error={errors.email}>
+                      <input
+                        type="email"
+                        placeholder="Optional"
+                        value={form.email}
+                        onChange={(e) => handleChange('email', e.target.value)}
+                        className={`${inputBase} pl-9 pr-3 ${
+                          errors.email ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                        }`}
+                      />
+                    </FormInput>
+                  </div>
                 </div>
               </section>
 
