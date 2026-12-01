@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { motion } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import {
   User,
@@ -10,50 +9,48 @@ import {
   MapPin,
   Calendar,
   Clock,
-  Search,
-  CheckCircle,
+  CheckCircle2,
   Loader2,
-  FlaskConical,
-  X,
-  Info,
   Users,
   Stethoscope,
+  Home,
+  Building2,
+  X,
+  Info,
+  ShieldCheck,
+  QrCode,
+  PhoneCall,
 } from 'lucide-react';
 import { createBooking, getTestCatalog } from '../services/api';
 import PageTransition from '../components/PageTransition';
 import PageHero from '../components/PageHero';
-import BarcodeBadge from '../components/BarcodeBadge';
+import TestCartSelector from '../components/booking/TestCartSelector';
+import CollectionSuccessPass from '../components/booking/CollectionSuccessPass';
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+const TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
+const GENDERS = ['Male', 'Female', 'Transgender'];
+const AGE_UNITS = ['Years', 'Months', 'Days'];
 
-const COLLECTION_TIME_SLOTS = [
-  '7:00 AM – 9:00 AM',
-  '9:00 AM – 11:00 AM',
-  '11:00 AM – 1:00 PM',
-  '2:00 PM – 4:00 PM',
-  '4:00 PM – 6:00 PM',
+const COLLECTION_SLOTS = [
+  { id: '6:30 AM – 8:30 AM', label: '6:30 AM – 8:30 AM', tag: 'Best for Fasting' },
+  { id: '8:30 AM – 11:00 AM', label: '8:30 AM – 11:00 AM', tag: 'Morning' },
+  { id: '11:00 AM – 2:00 PM', label: '11:00 AM – 2:00 PM', tag: 'Midday' },
+  { id: '2:00 PM – 5:00 PM', label: '2:00 PM – 5:00 PM', tag: 'Afternoon' },
+  { id: '5:00 PM – 8:00 PM', label: '5:00 PM – 8:00 PM', tag: 'Evening' },
 ];
 
-function tomorrowStr() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+function todayStr() {
+  return new Date().toISOString().split('T')[0];
 }
-
-// ─── Field Helpers ────────────────────────────────────────────────────────────
 
 const inputBase =
-  'w-full border rounded-xl py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none transition-colors focus:ring-2 focus:ring-sky-200 focus:border-sky-400';
+  'w-full border rounded-xl py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none transition-all focus:ring-2 focus:ring-sky-200 focus:border-[#07478f] bg-white';
 
-function FieldError({ msg }) {
-  return msg ? <p className="text-red-500 text-xs mt-1">{msg}</p> : null;
-}
-
-function FormInput({ label, required, icon: Icon, error, children }) {
+function FieldWrap({ label, required, icon: Icon, error, hint, children }) {
   return (
     <div>
-      <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-        {label} {required && <span className="text-red-500">*</span>}
+      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+        {label} {required && <span className="text-rose-600">*</span>}
       </label>
       <div className="relative">
         {Icon && (
@@ -61,54 +58,11 @@ function FormInput({ label, required, icon: Icon, error, children }) {
         )}
         {children}
       </div>
-      <FieldError msg={error} />
+      {hint && !error && <p className="text-[11px] text-slate-400 mt-1">{hint}</p>}
+      {error && <p className="text-rose-600 text-xs font-medium mt-1">{error}</p>}
     </div>
   );
 }
-
-// ─── Success Card ─────────────────────────────────────────────────────────────
-
-function SuccessCard({ bookingId }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.4 }}
-      className="text-center py-10 px-4"
-    >
-      <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-5">
-        <CheckCircle className="w-10 h-10 text-emerald-500" />
-      </div>
-      <h2 className="text-2xl font-bold text-slate-800 mb-2">Collection Scheduled!</h2>
-      <p className="text-slate-500 mb-5">
-        Our trained technician will visit your address at your preferred time.
-      </p>
-      {bookingId && (
-        <div className="mb-6 flex justify-center">
-          <BarcodeBadge
-            value={bookingId}
-            label="Booking Serial & Scannable Barcode"
-          />
-        </div>
-      )}
-      <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-left max-w-sm mx-auto">
-        <p className="text-sky-800 text-sm font-semibold mb-1">Instructions</p>
-        <ul className="text-sky-700 text-sm space-y-1 list-disc list-inside">
-          <li>Keep your Booking ID / Barcode slip handy for sample verification.</li>
-          <li>Please fast for at least 8–10 hours if required.</li>
-          <li>Our team will call you 30 minutes before arrival.</li>
-          <li>For queries: <a href="tel:9733525031" className="underline font-semibold">97335 25031</a></li>
-        </ul>
-      </div>
-    </motion.div>
-  );
-}
-
-// ─── Main Component ───────────────────────────────────────────────────────────
-
-const TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
-const GENDERS = ['Male', 'Female', 'Transgender'];
-const AGE_UNITS = ['Years', 'Months', 'Days'];
 
 const INITIAL_FORM = {
   title: 'Mr',
@@ -117,12 +71,14 @@ const INITIAL_FORM = {
   ageUnit: 'Years',
   gender: '',
   phone: '',
+  mobile2: '',
   email: '',
   referedDr: '',
+  collectionType: 'Home Collection',
   address: '',
-  city: '',
-  date: '',
-  timeSlot: '',
+  city: 'Midnapore',
+  date: todayStr(),
+  timeSlot: '8:30 AM – 11:00 AM',
   instructions: '',
 };
 
@@ -133,19 +89,19 @@ export default function BookCollectionPage() {
   const [tests, setTests] = useState([]);
   const [testsLoading, setTestsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('All');
   const [selectedTests, setSelectedTests] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [bookingId, setBookingId] = useState('');
+  const [confirmedBooking, setConfirmedBooking] = useState(null);
 
   useEffect(() => {
-    const fetchTests = async () => {
-      try {
-        const data = await getTestCatalog();
+    let mounted = true;
+    getTestCatalog()
+      .then((data) => {
+        if (!mounted) return;
         const list = Array.isArray(data) ? data : [];
         setTests(list);
 
-        // Pre-select test from URL query (?testId= or ?test=)
         const qId = searchParams.get('testId')?.trim().toLowerCase();
         const qName = searchParams.get('test')?.trim().toLowerCase();
         if (qId || qName) {
@@ -154,89 +110,71 @@ export default function BookCollectionPage() {
               (qId && String(t.testCode || t.id || '').toLowerCase() === qId) ||
               (qName && String(t.name || '').toLowerCase() === qName)
           );
-          if (matched) {
-            setSelectedTests([matched]);
-          }
+          if (matched) setSelectedTests([matched]);
         }
-      } catch {
-        setTests([]);
-        toast.error('Could not load test catalog.');
-      } finally {
-        setTestsLoading(false);
-      }
+      })
+      .catch(() => {
+        if (mounted) {
+          setTests([]);
+          toast.error('Could not load live test catalog.');
+        }
+      })
+      .finally(() => {
+        if (mounted) setTestsLoading(false);
+      });
+    return () => {
+      mounted = false;
     };
-    fetchTests();
   }, [searchParams]);
 
-  const filteredTests = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    const list = !q
-      ? tests
-      : tests.filter(
-          (t) =>
-            t.name?.toLowerCase().includes(q) ||
-            t.category?.toLowerCase().includes(q) ||
-            t.testCode?.toLowerCase().includes(q)
-        );
-    return [...list].sort((a, b) => {
-      const aHas = Number(a.price) > 0 ? 1 : 0;
-      const bHas = Number(b.price) > 0 ? 1 : 0;
-      if (aHas !== bHas) return bHas - aHas;
-      return (a.name || '').localeCompare(b.name || '');
-    });
-  }, [tests, searchQuery]);
-
-  const totalPrice = selectedTests.reduce((acc, t) => acc + (Number(t.price) || 0), 0);
+  const totalPrice = selectedTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
   const hasEnquiryItems = selectedTests.some((t) => !(Number(t.price) > 0));
 
   const handleChange = (field, value) => {
-    setForm((p) => {
-      const next = { ...p, [field]: value };
-      if (field === 'gender' && (p.title === 'Mr' || p.title === 'Mrs' || p.title === 'Ms' || !p.title)) {
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === 'gender' && (prev.title === 'Mr' || prev.title === 'Mrs' || prev.title === 'Ms' || !prev.title)) {
         if (value === 'Female') next.title = 'Mrs';
         else if (value === 'Male') next.title = 'Mr';
         else if (value === 'Transgender') next.title = 'Ms';
       }
       return next;
     });
-    if (errors[field]) setErrors((p) => ({ ...p, [field]: '' }));
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
   };
 
   const toggleTest = (test) => {
+    const targetKey = String(test.testCode || test.id || test._id || test.name);
     setSelectedTests((prev) => {
-      const id = test.id || test._id || test.name;
-      const exists = prev.some((t) => (t.id || t._id || t.name) === id);
-      return exists ? prev.filter((t) => (t.id || t._id || t.name) !== id) : [...prev, test];
+      const exists = prev.some((t) => String(t.testCode || t.id || t._id || t.name) === targetKey);
+      return exists
+        ? prev.filter((t) => String(t.testCode || t.id || t._id || t.name) !== targetKey)
+        : [...prev, test];
     });
-    if (errors.tests) setErrors((p) => ({ ...p, tests: '' }));
-  };
-
-  const isSelected = (test) => {
-    const id = test.id || test._id || test.name;
-    return selectedTests.some((t) => (t.id || t._id || t.name) === id);
-  };
-
-  const removeTest = (test) => {
-    const id = test.id || test._id || test.name;
-    setSelectedTests((prev) => prev.filter((t) => (t.id || t._id || t.name) !== id));
+    if (errors.tests) setErrors((prev) => ({ ...prev, tests: '' }));
   };
 
   const validate = () => {
     const errs = {};
-    if (!form.fullName.trim()) errs.fullName = 'Full name is required.';
+    if (selectedTests.length === 0) errs.tests = 'Please select at least one diagnostic test or package.';
+    if (!form.fullName.trim()) errs.fullName = 'Patient full name is required.';
     if (form.age === '' || Number(form.age) < 0 || Number(form.age) > 120 || Number.isNaN(Number(form.age))) {
-      errs.age = 'Valid numeric age is required.';
+      errs.age = 'Valid numeric age (0–120) is required.';
     }
     if (!form.gender) errs.gender = 'Please select gender.';
-    if (!form.phone.trim()) errs.phone = 'Phone number is required.';
-    else if (!/^\d{10}$/.test(form.phone.trim())) errs.phone = 'Enter a valid 10-digit number.';
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
-      errs.email = 'Enter a valid email.';
-    if (!form.address.trim()) errs.address = 'Collection address is required.';
-    if (!form.date) errs.date = 'Please select a preferred date.';
-    else if (form.date < tomorrowStr()) errs.date = 'Date must be from tomorrow onwards.';
-    if (!form.timeSlot) errs.timeSlot = 'Please select a time slot.';
-    if (selectedTests.length === 0) errs.tests = 'Please select at least one test.';
+    if (!/^\d{10}$/.test(form.phone.trim())) errs.phone = 'Enter a valid 10-digit mobile number.';
+    if (form.mobile2.trim() && !/^\d{10}$/.test(form.mobile2.trim())) {
+      errs.mobile2 = 'Alternate mobile must be 10 digits.';
+    }
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      errs.email = 'Enter a valid email address.';
+    }
+    if (form.collectionType === 'Home Collection' && !form.address.trim()) {
+      errs.address = 'Doorstep collection address is required.';
+    }
+    if (!form.date) errs.date = 'Please select a collection date.';
+    else if (form.date < todayStr()) errs.date = 'Collection date cannot be in the past.';
+    if (!form.timeSlot) errs.timeSlot = 'Please select a preferred time slot.';
     return errs;
   };
 
@@ -245,7 +183,7 @@ export default function BookCollectionPage() {
     const errs = validate();
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
-      toast.error('Please fix the errors before submitting.');
+      toast.error('Please complete the highlighted fields.');
       return;
     }
 
@@ -253,422 +191,524 @@ export default function BookCollectionPage() {
     try {
       const payload = {
         type: 'sample_collection',
-        collectionType: 'Home Collection',
-        ...form,
+        collectionType: form.collectionType,
+        title: form.title,
+        fullName: form.fullName.trim(),
+        age: Number(form.age),
+        ageUnit: form.ageUnit,
+        gender: form.gender,
+        phone: form.phone.trim(),
+        mobile2: form.mobile2.trim(),
+        email: form.email.trim(),
         referedDr: form.referedDr.trim() || 'Self',
+        address: form.collectionType === 'Inside' ? 'Walk-In at Keranitola Centre' : form.address.trim(),
+        city: form.collectionType === 'Inside' ? '' : form.city.trim(),
+        date: form.date,
+        timeSlot: form.timeSlot,
+        instructions: form.instructions.trim(),
         testsRequested: selectedTests.map((t) => ({
           id: t.testCode || t.id || t._id,
           testCode: t.testCode || t.id || '',
           type: t.type || t.Type || 'Test',
           name: t.name,
-          price: t.price,
+          price: Number(t.price) || 0,
           category: t.category,
         })),
         totalPrice,
       };
+
       const result = await createBooking(payload);
-      setBookingId(result?.bookingId || result?.id || 'BK-' + Date.now().toString().slice(-6));
-      setSuccess(true);
-      toast.success('Home collection booked!');
+      const generatedId = result?.bookingId || result?.id || `BK-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+
+      setConfirmedBooking({
+        ...form,
+        bookingId: generatedId,
+        selectedTests,
+        totalPrice,
+        hasEnquiryItems,
+      });
+      toast.success(`Booking confirmed! Barcode ID: ${generatedId}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      toast.error(err?.message || 'Booking failed. Please try again.');
+      toast.error(err?.response?.data?.message || err?.message || 'Booking failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleReset = () => {
+    setConfirmedBooking(null);
+    setSelectedTests([]);
+    setForm(INITIAL_FORM);
+    setErrors({});
+  };
+
+  const totalLabel =
+    totalPrice > 0
+      ? hasEnquiryItems
+        ? `₹${totalPrice} + On Enquiry`
+        : `₹${totalPrice}`
+      : selectedTests.length > 0
+      ? 'On Enquiry'
+      : '—';
+
   return (
     <PageTransition>
       <Helmet>
-        <title>Book Home Collection – New Life Care Diagnostic Centre | Midnapore</title>
+        <title>Book Home Sample Collection | New Life Care Diagnostic Centre Midnapore</title>
         <meta
           name="description"
-          content="Book a home sample collection at New Life Care Diagnostic Centre, Midnapore. Get your blood tests, urine tests, and more collected at your doorstep."
+          content="Book 24/7 home blood sample collection in Midnapore with instant scannable booking barcode and live LIS test catalog."
         />
         <link rel="canonical" href="https://newlifecaredc.in/book-collection" />
       </Helmet>
 
       <PageHero
-        badge="Doorstep Healthcare"
+        badge="24/7 Doorstep Diagnostics"
         title="Book Home Sample Collection"
-        subtitle="Certified phlebotomists collect your diagnostic blood and pathology samples directly at your doorstep in Midnapore."
+        subtitle="Select live diagnostic tests, enter patient details, and receive an instant scannable Booking Barcode synced with our LIS desk."
         breadcrumb={[{ label: 'Home Collection' }]}
       />
 
-      <main className="overflow-x-hidden bg-gradient-to-b from-[#ebf5fe]/60 via-white/60 to-[#ebf5fe]/80 min-h-screen py-12 px-4 sm:px-6">
-        <div className="max-w-3xl mx-auto">
-
-          {success ? (
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8">
-              <SuccessCard bookingId={bookingId} />
-            </div>
+      <main className="overflow-x-hidden bg-gradient-to-b from-[#ebf5fe]/70 via-[#f6faff] to-[#ebf5fe]/90 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          {confirmedBooking ? (
+            <CollectionSuccessPass booking={confirmedBooking} onBookAnother={handleReset} />
           ) : (
-            <form onSubmit={handleSubmit} noValidate className="space-y-8">
-              {/* Section 1: Personal Details */}
-              <section className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8">
-                <h2 className="text-lg font-bold text-slate-700 mb-5 flex items-center gap-2">
-                  <User className="w-5 h-5 text-sky-500" /> Personal Details
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-6 gap-5">
-                  <div className="sm:col-span-1">
-                    <FormInput label="Title" error={errors.title}>
-                      <select
-                        value={form.title}
-                        onChange={(e) => handleChange('title', e.target.value)}
-                        className={`${inputBase} px-3 appearance-none cursor-pointer border-slate-200 bg-white`}
-                      >
-                        {TITLES.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    </FormInput>
+            <>
+              {/* Quick Highlights Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-8">
+                <div className="bg-white/90 border border-sky-100 rounded-2xl p-4 flex items-center gap-3 shadow-2xs">
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#07478f] flex items-center justify-center shrink-0">
+                    <QrCode className="w-5 h-5" />
                   </div>
-
-                  <div className="sm:col-span-5">
-                    <FormInput label="Full Name" required icon={User} error={errors.fullName}>
-                      <input
-                        type="text"
-                        placeholder="Your full name"
-                        value={form.fullName}
-                        onChange={(e) => handleChange('fullName', e.target.value)}
-                        className={`${inputBase} pl-9 pr-3 ${
-                          errors.fullName ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                        }`}
-                      />
-                    </FormInput>
+                  <div>
+                    <p className="text-xs font-black text-slate-800">Instant Booking Barcode</p>
+                    <p className="text-[11px] text-slate-500">Auto-fills patient & tests in LIS</p>
                   </div>
+                </div>
+                <div className="bg-white/90 border border-sky-100 rounded-2xl p-4 flex items-center gap-3 shadow-2xs">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-slate-800">NABL Accredited Lab</p>
+                    <p className="text-[11px] text-slate-500">Barcoded vacutainer sample safety</p>
+                  </div>
+                </div>
+                <div className="bg-white/90 border border-sky-100 rounded-2xl p-4 flex items-center gap-3 shadow-2xs">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#d91d24] flex items-center justify-center shrink-0">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-slate-800">Same-Day & Next-Day Slots</p>
+                    <p className="text-[11px] text-slate-500">Morning fasting pickup from 6:30 AM</p>
+                  </div>
+                </div>
+              </div>
 
-                  <div className="sm:col-span-2">
-                    <FormInput label="Age" required error={errors.age}>
-                      <div className="flex gap-2">
-                        <input
-                          type="number"
-                          min={0}
-                          max={120}
-                          placeholder="e.g. 34"
-                          value={form.age}
-                          onChange={(e) => handleChange('age', e.target.value)}
-                          className={`${inputBase} px-3 w-full ${
-                            errors.age ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                          }`}
-                        />
-                        <select
-                          value={form.ageUnit}
-                          onChange={(e) => handleChange('ageUnit', e.target.value)}
-                          className={`${inputBase} px-2.5 w-28 shrink-0 appearance-none cursor-pointer border-slate-200 bg-white`}
-                        >
-                          {AGE_UNITS.map((u) => (
-                            <option key={u} value={u}>
-                              {u}
-                            </option>
-                          ))}
-                        </select>
+              <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+                {/* ── LEFT COLUMN: 3 Modular Steps ── */}
+                <div className="lg:col-span-8 space-y-7">
+                  {/* STEP 01: Live LIS Test Selection */}
+                  <TestCartSelector
+                    tests={tests}
+                    loading={testsLoading}
+                    selectedTests={selectedTests}
+                    onToggleTest={toggleTest}
+                    searchQuery={searchQuery}
+                    onSearchChange={setSearchQuery}
+                    typeFilter={typeFilter}
+                    onTypeFilterChange={setTypeFilter}
+                    errorMsg={errors.tests}
+                  />
+
+                  {/* STEP 02: Patient Details */}
+                  <section className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-7">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-[#d91d24]">
+                      Step 02 • Patient Demographics (LIS Verified)
+                    </span>
+                    <h2 className="text-lg sm:text-xl font-black font-nunito text-slate-900 flex items-center gap-2 mb-5">
+                      <User className="w-5 h-5 text-[#07478f]" />
+                      Patient Information
+                    </h2>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-6 gap-4">
+                      <div className="sm:col-span-1">
+                        <FieldWrap label="Title">
+                          <select
+                            value={form.title}
+                            onChange={(e) => handleChange('title', e.target.value)}
+                            className={`${inputBase} px-3 appearance-none cursor-pointer border-slate-200`}
+                          >
+                            {TITLES.map((t) => (
+                              <option key={t} value={t}>{t}</option>
+                            ))}
+                          </select>
+                        </FieldWrap>
                       </div>
-                    </FormInput>
-                  </div>
 
-                  <div className="sm:col-span-2">
-                    <FormInput label="Gender" required icon={Users} error={errors.gender}>
-                      <select
-                        value={form.gender}
-                        onChange={(e) => handleChange('gender', e.target.value)}
-                        className={`${inputBase} pl-9 pr-3 appearance-none cursor-pointer bg-white ${
-                          errors.gender ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                      <div className="sm:col-span-5">
+                        <FieldWrap label="Full Name" required icon={User} error={errors.fullName}>
+                          <input
+                            type="text"
+                            placeholder="Enter patient's full name"
+                            value={form.fullName}
+                            onChange={(e) => handleChange('fullName', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 ${errors.fullName ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                          />
+                        </FieldWrap>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FieldWrap label="Age" required error={errors.age}>
+                          <div className="flex gap-2">
+                            <input
+                              type="number"
+                              min={0}
+                              max={120}
+                              placeholder="e.g. 34"
+                              value={form.age}
+                              onChange={(e) => handleChange('age', e.target.value)}
+                              className={`${inputBase} px-3 w-full ${errors.age ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                            />
+                            <select
+                              value={form.ageUnit}
+                              onChange={(e) => handleChange('ageUnit', e.target.value)}
+                              className={`${inputBase} px-2.5 w-24 shrink-0 appearance-none cursor-pointer border-slate-200`}
+                            >
+                              {AGE_UNITS.map((u) => (
+                                <option key={u} value={u}>{u}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </FieldWrap>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FieldWrap label="Gender" required icon={Users} error={errors.gender}>
+                          <select
+                            value={form.gender}
+                            onChange={(e) => handleChange('gender', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 appearance-none cursor-pointer ${errors.gender ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                          >
+                            <option value="">Select gender</option>
+                            {GENDERS.map((g) => (
+                              <option key={g} value={g}>{g}</option>
+                            ))}
+                          </select>
+                        </FieldWrap>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FieldWrap label="Referred Doctor" icon={Stethoscope} hint="Defaults to Self if blank">
+                          <input
+                            type="text"
+                            placeholder="Self or Doctor Name"
+                            value={form.referedDr}
+                            onChange={(e) => handleChange('referedDr', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 border-slate-200`}
+                          />
+                        </FieldWrap>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FieldWrap label="Mobile Number" required icon={Phone} error={errors.phone}>
+                          <input
+                            type="tel"
+                            maxLength={10}
+                            placeholder="10-digit mobile"
+                            value={form.phone}
+                            onChange={(e) => handleChange('phone', e.target.value.replace(/\D/g, ''))}
+                            className={`${inputBase} pl-9 pr-3 ${errors.phone ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                          />
+                        </FieldWrap>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FieldWrap label="Alternate Mobile" icon={Phone} error={errors.mobile2}>
+                          <input
+                            type="tel"
+                            maxLength={10}
+                            placeholder="Optional"
+                            value={form.mobile2}
+                            onChange={(e) => handleChange('mobile2', e.target.value.replace(/\D/g, ''))}
+                            className={`${inputBase} pl-9 pr-3 ${errors.mobile2 ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                          />
+                        </FieldWrap>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FieldWrap label="Email (For Reports)" icon={Mail} error={errors.email}>
+                          <input
+                            type="email"
+                            placeholder="Optional"
+                            value={form.email}
+                            onChange={(e) => handleChange('email', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 ${errors.email ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                          />
+                        </FieldWrap>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* STEP 03: Collection Mode, Timing & Address */}
+                  <section className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-7 space-y-5">
+                    <div>
+                      <span className="text-[11px] font-black uppercase tracking-wider text-[#d91d24]">
+                        Step 03 • Pickup Location & Schedule
+                      </span>
+                      <h2 className="text-lg sm:text-xl font-black font-nunito text-slate-900 flex items-center gap-2">
+                        <MapPin className="w-5 h-5 text-[#07478f]" />
+                        Collection Mode & Timing
+                      </h2>
+                    </div>
+
+                    {/* Collection Mode Toggle */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleChange('collectionType', 'Home Collection')}
+                        className={`p-4 rounded-2xl border-2 text-left flex items-center gap-3 transition-all cursor-pointer ${
+                          form.collectionType === 'Home Collection'
+                            ? 'border-[#07478f] bg-sky-50/70 shadow-2xs'
+                            : 'border-slate-200 hover:border-slate-300'
                         }`}
                       >
-                        <option value="">Select gender</option>
-                        {GENDERS.map((g) => (
-                          <option key={g} value={g}>
-                            {g}
-                          </option>
-                        ))}
-                      </select>
-                    </FormInput>
-                  </div>
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${form.collectionType === 'Home Collection' ? 'bg-[#07478f] text-white' : 'bg-slate-100 text-slate-500'}`}>
+                          <Home className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">Home Sample Collection</p>
+                          <p className="text-[11px] text-slate-500">Technician visits your home</p>
+                        </div>
+                      </button>
 
-                  <div className="sm:col-span-2">
-                    <FormInput label="Referred By Doctor" icon={Stethoscope} error={errors.referedDr}>
+                      <button
+                        type="button"
+                        onClick={() => handleChange('collectionType', 'Inside')}
+                        className={`p-4 rounded-2xl border-2 text-left flex items-center gap-3 transition-all cursor-pointer ${
+                          form.collectionType === 'Inside'
+                            ? 'border-[#07478f] bg-sky-50/70 shadow-2xs'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${form.collectionType === 'Inside' ? 'bg-[#07478f] text-white' : 'bg-slate-100 text-slate-500'}`}>
+                          <Building2 className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">Walk-In at Centre</p>
+                          <p className="text-[11px] text-slate-500">Pre-book & skip reception queue</p>
+                        </div>
+                      </button>
+                    </div>
+
+                    {form.collectionType === 'Home Collection' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="sm:col-span-2">
+                          <FieldWrap label="Full Collection Address" required icon={MapPin} error={errors.address}>
+                            <textarea
+                              rows={2}
+                              placeholder="House No., Street, Para, Nearby Landmark..."
+                              value={form.address}
+                              onChange={(e) => handleChange('address', e.target.value)}
+                              className={`${inputBase} pl-9 pr-3 pt-2.5 resize-none ${errors.address ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                            />
+                          </FieldWrap>
+                        </div>
+                        <div className="sm:col-span-1">
+                          <FieldWrap label="Town / Area" icon={MapPin}>
+                            <input
+                              type="text"
+                              placeholder="e.g. Keranitola, Midnapore"
+                              value={form.city}
+                              onChange={(e) => handleChange('city', e.target.value)}
+                              className={`${inputBase} pl-9 pr-3 border-slate-200`}
+                            />
+                          </FieldWrap>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Date & Time Slots */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="sm:col-span-1">
+                        <FieldWrap label="Collection Date" required icon={Calendar} error={errors.date}>
+                          <input
+                            type="date"
+                            min={todayStr()}
+                            value={form.date}
+                            onChange={(e) => handleChange('date', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 cursor-pointer ${errors.date ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                          />
+                        </FieldWrap>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                          Preferred Time Slot <span className="text-rose-600">*</span>
+                        </label>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {COLLECTION_SLOTS.map((slot) => {
+                            const active = form.timeSlot === slot.id;
+                            return (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                onClick={() => handleChange('timeSlot', slot.id)}
+                                className={`px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                                  active
+                                    ? 'bg-[#07478f] text-white border-[#07478f] shadow-xs'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300'
+                                }`}
+                              >
+                                <span className="block text-[11px] font-bold leading-tight">{slot.label}</span>
+                                <span className={`block text-[10px] mt-0.5 ${active ? 'text-sky-200' : 'text-slate-400'}`}>
+                                  {slot.tag}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {errors.timeSlot && <p className="text-rose-600 text-xs mt-1">{errors.timeSlot}</p>}
+                      </div>
+                    </div>
+
+                    {/* Notes */}
+                    <FieldWrap label="Fasting / Special Instructions" icon={Info}>
                       <input
                         type="text"
-                        placeholder="Self (if not referred)"
-                        value={form.referedDr}
-                        onChange={(e) => handleChange('referedDr', e.target.value)}
+                        placeholder="e.g. Fasting morning pickup before 8 AM, elderly patient..."
+                        value={form.instructions}
+                        onChange={(e) => handleChange('instructions', e.target.value)}
                         className={`${inputBase} pl-9 pr-3 border-slate-200`}
                       />
-                    </FormInput>
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <FormInput label="Phone Number" required icon={Phone} error={errors.phone}>
-                      <input
-                        type="tel"
-                        placeholder="10-digit mobile number"
-                        value={form.phone}
-                        onChange={(e) => handleChange('phone', e.target.value)}
-                        maxLength={10}
-                        className={`${inputBase} pl-9 pr-3 ${
-                          errors.phone ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                        }`}
-                      />
-                    </FormInput>
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <FormInput label="Email Address" icon={Mail} error={errors.email}>
-                      <input
-                        type="email"
-                        placeholder="Optional"
-                        value={form.email}
-                        onChange={(e) => handleChange('email', e.target.value)}
-                        className={`${inputBase} pl-9 pr-3 ${
-                          errors.email ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                        }`}
-                      />
-                    </FormInput>
-                  </div>
-                </div>
-              </section>
-
-              {/* Section 2: Collection Address & Timing */}
-              <section className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8">
-                <h2 className="text-lg font-bold text-slate-700 mb-5 flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-sky-500" /> Collection Address & Timing
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className="sm:col-span-2">
-                    <FormInput
-                      label="Full Address"
-                      required
-                      icon={MapPin}
-                      error={errors.address}
-                    >
-                      <textarea
-                        rows={3}
-                        placeholder="House no., street, landmark…"
-                        value={form.address}
-                        onChange={(e) => handleChange('address', e.target.value)}
-                        className={`${inputBase} pl-9 pr-3 pt-2.5 resize-none ${
-                          errors.address ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                        }`}
-                      />
-                    </FormInput>
-                  </div>
-
-                  <FormInput label="City / Area" icon={MapPin} error={errors.city}>
-                    <input
-                      type="text"
-                      placeholder="e.g. Midnapore, Kharagpur"
-                      value={form.city}
-                      onChange={(e) => handleChange('city', e.target.value)}
-                      className={`${inputBase} pl-9 pr-3 border-slate-200`}
-                    />
-                  </FormInput>
-
-                  <div />
-
-                  <FormInput
-                    label="Preferred Date"
-                    required
-                    icon={Calendar}
-                    error={errors.date}
-                  >
-                    <input
-                      type="date"
-                      min={tomorrowStr()}
-                      value={form.date}
-                      onChange={(e) => handleChange('date', e.target.value)}
-                      className={`${inputBase} pl-9 pr-3 cursor-pointer ${
-                        errors.date ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                      }`}
-                    />
-                  </FormInput>
-
-                  <FormInput
-                    label="Preferred Time"
-                    required
-                    icon={Clock}
-                    error={errors.timeSlot}
-                  >
-                    <select
-                      value={form.timeSlot}
-                      onChange={(e) => handleChange('timeSlot', e.target.value)}
-                      className={`${inputBase} pl-9 pr-3 appearance-none cursor-pointer ${
-                        errors.timeSlot ? 'border-red-400 bg-red-50' : 'border-slate-200'
-                      }`}
-                    >
-                      <option value="">Select time slot</option>
-                      {COLLECTION_TIME_SLOTS.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </FormInput>
-                </div>
-              </section>
-
-              {/* Section 3: Test Selection */}
-              <section className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8">
-                <h2 className="text-lg font-bold text-slate-700 mb-1 flex items-center gap-2">
-                  <FlaskConical className="w-5 h-5 text-sky-500" /> Select Tests
-                </h2>
-                <p className="text-slate-400 text-sm mb-4">
-                  Search and select the tests you need.
-                </p>
-
-                {/* Search */}
-                <div className="relative mb-4">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search tests by name or category…"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className={`${inputBase} pl-9 pr-3 border-slate-200`}
-                  />
+                    </FieldWrap>
+                  </section>
                 </div>
 
-                {/* Test List */}
-                {testsLoading ? (
-                  <div className="space-y-2">
-                    {[...Array(6)].map((_, i) => (
-                      <div
-                        key={i}
-                        className="h-10 bg-slate-100 rounded-lg animate-pulse"
-                      />
-                    ))}
-                  </div>
-                ) : filteredTests.length === 0 ? (
-                  <div className="text-center py-8 text-slate-400">
-                    <FlaskConical className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                    <p className="text-sm">No tests match your search.</p>
-                  </div>
-                ) : (
-                  <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin">
-                    {filteredTests.map((test, idx) => {
-                      const sel = isSelected(test);
-                      const id = test.id || test._id || test.name;
-                      return (
-                        <label
-                          key={id || idx}
-                          className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all ${
-                            sel
-                              ? 'border-sky-400 bg-sky-50'
-                              : 'border-slate-100 hover:border-sky-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={sel}
-                              onChange={() => toggleTest(test)}
-                              className="w-4 h-4 accent-sky-500 shrink-0"
-                            />
-                            <span className="text-sm font-medium text-slate-700 truncate">
-                              {test.name}
-                            </span>
-                            <span className="text-xs text-slate-400 shrink-0 hidden sm:inline">
-                              {test.category}
-                            </span>
-                          </div>
-                          <span className={`text-sm font-bold shrink-0 ${Number(test.price) > 0 ? 'text-sky-600' : 'text-rose-600 text-xs bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200'}`}>
-                            {Number(test.price) > 0 ? `₹${test.price}` : 'On Enquiry'}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {errors.tests && <p className="text-red-500 text-xs mt-2">{errors.tests}</p>}
-
-                {/* Selected Summary */}
-                {selectedTests.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mt-4 bg-sky-50 border border-sky-200 rounded-xl p-4"
-                  >
-                    <p className="text-xs font-bold text-sky-600 uppercase tracking-wide mb-3">
-                      Selected Tests ({selectedTests.length})
-                    </p>
-                    <ul className="space-y-2">
-                      {selectedTests.map((t) => (
-                        <li
-                          key={t.id || t._id || t.name}
-                          className="flex items-center justify-between gap-2"
-                        >
-                          <span className="text-sm text-slate-700 flex items-center gap-1.5">
-                            <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                            {t.name}
-                          </span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className={`text-sm font-semibold ${Number(t.price) > 0 ? 'text-sky-600' : 'text-rose-600 text-xs'}`}>
-                              {Number(t.price) > 0 ? `₹${t.price}` : 'On Enquiry'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => removeTest(t)}
-                              className="text-slate-400 hover:text-red-400 transition-colors"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="border-t border-sky-200 mt-3 pt-3 flex justify-between items-center">
-                      <span className="font-bold text-slate-700">Total</span>
-                      <span className="font-bold text-sky-700 text-lg">
-                        {totalPrice > 0
-                          ? hasEnquiryItems
-                            ? `₹${totalPrice} + On Enquiry`
-                            : `₹${totalPrice}`
-                          : 'On Enquiry'}
+                {/* ── RIGHT COLUMN: Sticky Summary Cart ── */}
+                <aside className="lg:col-span-4 lg:sticky lg:top-28 space-y-5">
+                  <div className="bg-white rounded-3xl border-2 border-sky-100 shadow-lg p-5 sm:p-6">
+                    <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100">
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-wider text-rose-600 block">
+                          Booking Summary
+                        </span>
+                        <h3 className="text-lg font-black font-nunito text-slate-900">
+                          Selected Tests ({selectedTests.length})
+                        </h3>
+                      </div>
+                      <span className="text-[11px] font-bold bg-sky-50 text-[#07478f] px-2.5 py-1 rounded-full border border-sky-200">
+                        {form.collectionType === 'Inside' ? 'Walk-In' : 'Home Pickup'}
                       </span>
                     </div>
-                  </motion.div>
-                )}
-              </section>
 
-              {/* Section 4: Special Instructions */}
-              <section className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-8">
-                <h2 className="text-lg font-bold text-slate-700 mb-5 flex items-center gap-2">
-                  <Info className="w-5 h-5 text-sky-500" /> Special Instructions
-                </h2>
-                <textarea
-                  rows={4}
-                  placeholder="Any special requirements or instructions for the technician…"
-                  value={form.instructions}
-                  onChange={(e) => handleChange('instructions', e.target.value)}
-                  className={`${inputBase} px-3 resize-none border-slate-200`}
-                />
-              </section>
+                    {selectedTests.length === 0 ? (
+                      <div className="py-8 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl mb-5">
+                        <p className="text-xs font-semibold text-slate-500">No tests added yet</p>
+                        <p className="text-[11px] mt-1">Select tests from Step 01 to continue</p>
+                      </div>
+                    ) : (
+                      <ul className="max-h-60 overflow-y-auto space-y-2 mb-5 pr-1">
+                        {selectedTests.map((t) => {
+                          const key = String(t.testCode || t.id || t._id || t.name);
+                          const p = Number(t.price) || 0;
+                          return (
+                            <li
+                              key={key}
+                              className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-slate-800 truncate">{t.name}</p>
+                                <span className="text-[10px] font-mono text-slate-400">
+                                  {t.testCode || t.id} • {t.type || t.Type || 'Test'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={`font-bold ${p > 0 ? 'text-[#07478f]' : 'text-rose-600'}`}>
+                                  {p > 0 ? `₹${p}` : 'On Enquiry'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleTest(t)}
+                                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  aria-label={`Remove ${t.name}`}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
 
-              {/* Submit */}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full flex items-center justify-center gap-2 bg-sky-500 hover:bg-sky-600 disabled:bg-sky-300 text-white font-bold py-3.5 rounded-2xl text-base transition-colors shadow-md disabled:cursor-not-allowed"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" /> Booking…
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle className="w-5 h-5" /> Confirm Home Collection
-                  </>
-                )}
-              </button>
+                    {/* Mini Schedule Preview */}
+                    <div className="bg-sky-50/70 border border-sky-100 rounded-2xl p-3.5 mb-5 space-y-1.5 text-xs text-slate-700">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Patient:</span>
+                        <span className="font-bold text-slate-900 truncate max-w-[180px]">
+                          {form.fullName.trim() ? `${form.title} ${form.fullName.trim()}` : 'Not entered yet'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Date & Slot:</span>
+                        <span className="font-semibold text-slate-800">{form.date}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Time:</span>
+                        <span className="font-semibold text-slate-800">{form.timeSlot}</span>
+                      </div>
+                    </div>
 
-              <p className="text-center text-slate-400 text-xs">
-                By submitting, you agree to our collection policies. Payment is collected at time
-                of service.
-              </p>
-            </form>
+                    {/* Total */}
+                    <div className="flex items-center justify-between py-3 border-t border-slate-200 mb-4">
+                      <span className="text-sm font-bold text-slate-700">Estimated Total</span>
+                      <span className="text-xl font-black text-[#07478f]">{totalLabel}</span>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#d91d24] to-red-600 hover:from-red-600 hover:to-red-700 disabled:opacity-60 text-white font-black py-3.5 px-5 rounded-2xl text-sm shadow-lg shadow-red-600/25 transition-all cursor-pointer"
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 className="w-5 h-5 animate-spin" /> Generating Barcode...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-5 h-5" /> Confirm & Generate Barcode
+                        </>
+                      )}
+                    </button>
+
+                    <p className="text-[11px] text-center text-slate-400 mt-3">
+                      Pay on collection. Instant barcode generated for reception LIS scan.
+                    </p>
+                  </div>
+
+                  {/* Direct Assistance Card */}
+                  <div className="bg-slate-900 text-white rounded-3xl p-5 flex items-center justify-between gap-3 shadow-md">
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-sky-300">
+                        24/7 Collection Desk
+                      </p>
+                      <p className="text-sm font-bold mt-0.5">Need Urgent Pickup?</p>
+                      <p className="text-xs text-slate-400">Call Keranitola Reception</p>
+                    </div>
+                    <a
+                      href="tel:9733525031"
+                      className="inline-flex items-center gap-1.5 bg-[#d91d24] hover:bg-red-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shrink-0 transition-colors"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      97335 25031
+                    </a>
+                  </div>
+                </aside>
+              </form>
+            </>
           )}
         </div>
       </main>
