@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'react-hot-toast';
 import {
@@ -44,11 +43,11 @@ function todayStr() {
 }
 
 const inputBase =
-  'w-full border rounded-xl py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none transition-all focus:ring-2 focus:ring-sky-200 focus:border-[#07478f] bg-white';
+  'w-full min-w-0 border rounded-xl py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none transition-all focus:ring-2 focus:ring-sky-200 focus:border-[#07478f] bg-white';
 
 function FieldWrap({ label, required, icon: Icon, error, hint, children }) {
   return (
-    <div>
+    <div className="min-w-0">
       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
         {label} {required && <span className="text-rose-600">*</span>}
       </label>
@@ -65,7 +64,7 @@ function FieldWrap({ label, required, icon: Icon, error, hint, children }) {
 }
 
 const INITIAL_FORM = {
-  title: 'Mr',
+  title: '',
   fullName: '',
   age: '',
   ageUnit: 'Years',
@@ -76,14 +75,13 @@ const INITIAL_FORM = {
   referedDr: '',
   collectionType: 'Home Collection',
   address: '',
-  city: 'Midnapore',
-  date: todayStr(),
-  timeSlot: '8:30 AM – 11:00 AM',
+  city: '',
+  date: '',
+  timeSlot: '',
   instructions: '',
 };
 
 export default function BookCollectionPage() {
-  const [searchParams] = useSearchParams();
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [tests, setTests] = useState([]);
@@ -99,19 +97,7 @@ export default function BookCollectionPage() {
     getTestCatalog()
       .then((data) => {
         if (!mounted) return;
-        const list = Array.isArray(data) ? data : [];
-        setTests(list);
-
-        const qId = searchParams.get('testId')?.trim().toLowerCase();
-        const qName = searchParams.get('test')?.trim().toLowerCase();
-        if (qId || qName) {
-          const matched = list.find(
-            (t) =>
-              (qId && String(t.testCode || t.id || '').toLowerCase() === qId) ||
-              (qName && String(t.name || '').toLowerCase() === qName)
-          );
-          if (matched) setSelectedTests([matched]);
-        }
+        setTests(Array.isArray(data) ? data : []);
       })
       .catch(() => {
         if (mounted) {
@@ -125,21 +111,13 @@ export default function BookCollectionPage() {
     return () => {
       mounted = false;
     };
-  }, [searchParams]);
+  }, []);
 
   const totalPrice = selectedTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
   const hasEnquiryItems = selectedTests.some((t) => !(Number(t.price) > 0));
 
   const handleChange = (field, value) => {
-    setForm((prev) => {
-      const next = { ...prev, [field]: value };
-      if (field === 'gender' && (prev.title === 'Mr' || prev.title === 'Mrs' || prev.title === 'Ms' || !prev.title)) {
-        if (value === 'Female') next.title = 'Mrs';
-        else if (value === 'Male') next.title = 'Mr';
-        else if (value === 'Transgender') next.title = 'Ms';
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
   };
 
@@ -156,7 +134,6 @@ export default function BookCollectionPage() {
 
   const validate = () => {
     const errs = {};
-    if (selectedTests.length === 0) errs.tests = 'Please select at least one diagnostic test or package.';
     if (!form.fullName.trim()) errs.fullName = 'Patient full name is required.';
     if (form.age === '' || Number(form.age) < 0 || Number(form.age) > 120 || Number.isNaN(Number(form.age))) {
       errs.age = 'Valid numeric age (0–120) is required.';
@@ -175,6 +152,7 @@ export default function BookCollectionPage() {
     if (!form.date) errs.date = 'Please select a collection date.';
     else if (form.date < todayStr()) errs.date = 'Collection date cannot be in the past.';
     if (!form.timeSlot) errs.timeSlot = 'Please select a preferred time slot.';
+    if (selectedTests.length === 0) errs.tests = 'Please select at least one diagnostic test or package.';
     return errs;
   };
 
@@ -266,7 +244,7 @@ export default function BookCollectionPage() {
       <PageHero
         badge="24/7 Doorstep Diagnostics"
         title="Book Home Sample Collection"
-        subtitle="Select live diagnostic tests, enter patient details, and receive an instant scannable Booking Barcode synced with our LIS desk."
+        subtitle="Enter patient details, pickup address, and select live diagnostic tests to receive an instant scannable Booking Barcode."
         breadcrumb={[{ label: 'Home Collection' }]}
       />
 
@@ -308,39 +286,28 @@ export default function BookCollectionPage() {
               </div>
 
               <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-                {/* ── LEFT COLUMN: 3 Modular Steps ── */}
-                <div className="lg:col-span-8 space-y-7">
-                  {/* STEP 01: Live LIS Test Selection */}
-                  <TestCartSelector
-                    tests={tests}
-                    loading={testsLoading}
-                    selectedTests={selectedTests}
-                    onToggleTest={toggleTest}
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    typeFilter={typeFilter}
-                    onTypeFilterChange={setTypeFilter}
-                    errorMsg={errors.tests}
-                  />
-
-                  {/* STEP 02: Patient Details */}
+                {/* ── LEFT COLUMN: 01 Name -> 02 Address -> 03 Tests ── */}
+                <div className="lg:col-span-8 space-y-7 min-w-0">
+                  {/* STEP 01: Patient Details */}
                   <section className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-7">
                     <span className="text-[11px] font-black uppercase tracking-wider text-[#d91d24]">
-                      Step 02 • Patient Demographics (LIS Verified)
+                      Step 01 • Patient Demographics (LIS Verified)
                     </span>
                     <h2 className="text-lg sm:text-xl font-black font-nunito text-slate-900 flex items-center gap-2 mb-5">
                       <User className="w-5 h-5 text-[#07478f]" />
                       Patient Information
                     </h2>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-6 gap-4">
-                      <div className="sm:col-span-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                      {/* Title */}
+                      <div className="sm:col-span-3 md:col-span-2 min-w-0">
                         <FieldWrap label="Title">
                           <select
                             value={form.title}
                             onChange={(e) => handleChange('title', e.target.value)}
-                            className={`${inputBase} px-3 appearance-none cursor-pointer border-slate-200`}
+                            className={`${inputBase} px-3 cursor-pointer border-slate-200`}
                           >
+                            <option value="">Select</option>
                             {TITLES.map((t) => (
                               <option key={t} value={t}>{t}</option>
                             ))}
@@ -348,7 +315,8 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-5">
+                      {/* Full Name */}
+                      <div className="sm:col-span-9 md:col-span-10 min-w-0">
                         <FieldWrap label="Full Name" required icon={User} error={errors.fullName}>
                           <input
                             type="text"
@@ -360,37 +328,43 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-2">
+                      {/* Age + Unit */}
+                      <div className="sm:col-span-4 min-w-0">
                         <FieldWrap label="Age" required error={errors.age}>
-                          <div className="flex gap-2">
-                            <input
-                              type="number"
-                              min={0}
-                              max={120}
-                              placeholder="e.g. 34"
-                              value={form.age}
-                              onChange={(e) => handleChange('age', e.target.value)}
-                              className={`${inputBase} px-3 w-full ${errors.age ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
-                            />
-                            <select
-                              value={form.ageUnit}
-                              onChange={(e) => handleChange('ageUnit', e.target.value)}
-                              className={`${inputBase} px-2.5 w-24 shrink-0 appearance-none cursor-pointer border-slate-200`}
-                            >
-                              {AGE_UNITS.map((u) => (
-                                <option key={u} value={u}>{u}</option>
-                              ))}
-                            </select>
+                          <div className="flex items-stretch gap-2">
+                            <div className="flex-1 min-w-0">
+                              <input
+                                type="number"
+                                min={0}
+                                max={120}
+                                placeholder="Age"
+                                value={form.age}
+                                onChange={(e) => handleChange('age', e.target.value)}
+                                className={`${inputBase} px-3 ${errors.age ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                              />
+                            </div>
+                            <div className="w-24 shrink-0">
+                              <select
+                                value={form.ageUnit}
+                                onChange={(e) => handleChange('ageUnit', e.target.value)}
+                                className={`${inputBase} px-2 cursor-pointer border-slate-200`}
+                              >
+                                {AGE_UNITS.map((u) => (
+                                  <option key={u} value={u}>{u}</option>
+                                ))}
+                              </select>
+                            </div>
                           </div>
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-2">
+                      {/* Gender */}
+                      <div className="sm:col-span-4 min-w-0">
                         <FieldWrap label="Gender" required icon={Users} error={errors.gender}>
                           <select
                             value={form.gender}
                             onChange={(e) => handleChange('gender', e.target.value)}
-                            className={`${inputBase} pl-9 pr-3 appearance-none cursor-pointer ${errors.gender ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                            className={`${inputBase} pl-9 pr-3 cursor-pointer ${errors.gender ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
                           >
                             <option value="">Select gender</option>
                             {GENDERS.map((g) => (
@@ -400,7 +374,8 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-2">
+                      {/* Referred Doctor */}
+                      <div className="sm:col-span-4 min-w-0">
                         <FieldWrap label="Referred Doctor" icon={Stethoscope} hint="Defaults to Self if blank">
                           <input
                             type="text"
@@ -412,7 +387,8 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-2">
+                      {/* Mobile */}
+                      <div className="sm:col-span-4 min-w-0">
                         <FieldWrap label="Mobile Number" required icon={Phone} error={errors.phone}>
                           <input
                             type="tel"
@@ -425,7 +401,8 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-2">
+                      {/* Alternate Mobile */}
+                      <div className="sm:col-span-4 min-w-0">
                         <FieldWrap label="Alternate Mobile" icon={Phone} error={errors.mobile2}>
                           <input
                             type="tel"
@@ -438,7 +415,8 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-2">
+                      {/* Email */}
+                      <div className="sm:col-span-4 min-w-0">
                         <FieldWrap label="Email (For Reports)" icon={Mail} error={errors.email}>
                           <input
                             type="email"
@@ -452,15 +430,15 @@ export default function BookCollectionPage() {
                     </div>
                   </section>
 
-                  {/* STEP 03: Collection Mode, Timing & Address */}
+                  {/* STEP 02: Collection Mode, Address & Schedule */}
                   <section className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-7 space-y-5">
                     <div>
                       <span className="text-[11px] font-black uppercase tracking-wider text-[#d91d24]">
-                        Step 03 • Pickup Location & Schedule
+                        Step 02 • Pickup Location & Schedule
                       </span>
                       <h2 className="text-lg sm:text-xl font-black font-nunito text-slate-900 flex items-center gap-2">
                         <MapPin className="w-5 h-5 text-[#07478f]" />
-                        Collection Mode & Timing
+                        Collection Mode, Address & Timing
                       </h2>
                     </div>
 
@@ -505,7 +483,7 @@ export default function BookCollectionPage() {
 
                     {form.collectionType === 'Home Collection' && (
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="sm:col-span-2">
+                        <div className="sm:col-span-2 min-w-0">
                           <FieldWrap label="Full Collection Address" required icon={MapPin} error={errors.address}>
                             <textarea
                               rows={2}
@@ -516,7 +494,7 @@ export default function BookCollectionPage() {
                             />
                           </FieldWrap>
                         </div>
-                        <div className="sm:col-span-1">
+                        <div className="sm:col-span-1 min-w-0">
                           <FieldWrap label="Town / Area" icon={MapPin}>
                             <input
                               type="text"
@@ -532,7 +510,7 @@ export default function BookCollectionPage() {
 
                     {/* Date & Time Slots */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="sm:col-span-1">
+                      <div className="sm:col-span-1 min-w-0">
                         <FieldWrap label="Collection Date" required icon={Calendar} error={errors.date}>
                           <input
                             type="date"
@@ -544,7 +522,7 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-2 min-w-0">
                         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
                           Preferred Time Slot <span className="text-rose-600">*</span>
                         </label>
@@ -570,7 +548,7 @@ export default function BookCollectionPage() {
                             );
                           })}
                         </div>
-                        {errors.timeSlot && <p className="text-rose-600 text-xs mt-1">{errors.timeSlot}</p>}
+                        {errors.timeSlot && <p className="text-rose-600 text-xs font-medium mt-1">{errors.timeSlot}</p>}
                       </div>
                     </div>
 
@@ -585,6 +563,19 @@ export default function BookCollectionPage() {
                       />
                     </FieldWrap>
                   </section>
+
+                  {/* STEP 03: Live LIS Test Selection (At the Bottom After Name & Address) */}
+                  <TestCartSelector
+                    tests={tests}
+                    loading={testsLoading}
+                    selectedTests={selectedTests}
+                    onToggleTest={toggleTest}
+                    searchQuery={searchQuery}
+                    onSearchChange={setSearchQuery}
+                    typeFilter={typeFilter}
+                    onTypeFilterChange={setTypeFilter}
+                    errorMsg={errors.tests}
+                  />
                 </div>
 
                 {/* ── RIGHT COLUMN: Sticky Summary Cart ── */}
@@ -606,8 +597,8 @@ export default function BookCollectionPage() {
 
                     {selectedTests.length === 0 ? (
                       <div className="py-8 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl mb-5">
-                        <p className="text-xs font-semibold text-slate-500">No tests added yet</p>
-                        <p className="text-[11px] mt-1">Select tests from Step 01 to continue</p>
+                        <p className="text-xs font-semibold text-slate-500">No tests selected yet</p>
+                        <p className="text-[11px] mt-1">Select tests in Step 03 below</p>
                       </div>
                     ) : (
                       <ul className="max-h-60 overflow-y-auto space-y-2 mb-5 pr-1">
@@ -646,19 +637,21 @@ export default function BookCollectionPage() {
 
                     {/* Mini Schedule Preview */}
                     <div className="bg-sky-50/70 border border-sky-100 rounded-2xl p-3.5 mb-5 space-y-1.5 text-xs text-slate-700">
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">Patient:</span>
-                        <span className="font-bold text-slate-900 truncate max-w-[180px]">
-                          {form.fullName.trim() ? `${form.title} ${form.fullName.trim()}` : 'Not entered yet'}
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">Patient:</span>
+                        <span className="font-bold text-slate-900 truncate">
+                          {form.fullName.trim()
+                            ? `${form.title ? `${form.title} ` : ''}${form.fullName.trim()}`
+                            : 'Not entered yet'}
                         </span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">Date & Slot:</span>
-                        <span className="font-semibold text-slate-800">{form.date}</span>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">Date:</span>
+                        <span className="font-semibold text-slate-800">{form.date || 'Not selected'}</span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">Time:</span>
-                        <span className="font-semibold text-slate-800">{form.timeSlot}</span>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">Time:</span>
+                        <span className="font-semibold text-slate-800">{form.timeSlot || 'Not selected'}</span>
                       </div>
                     </div>
 

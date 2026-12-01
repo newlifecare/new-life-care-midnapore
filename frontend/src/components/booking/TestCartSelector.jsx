@@ -72,7 +72,7 @@ export default function TestCartSelector({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
           <span className="text-[11px] font-black uppercase tracking-wider text-[#d91d24]">
-            Step 01 • Live LIS Catalog
+            Step 03 • Live LIS Catalog
           </span>
           <h2 className="text-lg sm:text-xl font-black font-nunito text-slate-900 flex items-center gap-2">
             <FlaskConical className="w-5 h-5 text-[#07478f]" />
