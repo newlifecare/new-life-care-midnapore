@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import { Booking } from '../models/model.booking.js';
+import { Doctor } from '../models/model.doctor.js';
 import { TestItem } from '../models/model.test.js';
 import { sendLifeCareBooking, isLifeCareConfigured } from '../utils/service.lifecareserver.js';
 
@@ -155,6 +156,15 @@ async function resolveStructuredTests(candidateTests) {
 function formatBookingForLIS(booking) {
   const gender = normalizeGender(booking.gender);
   const title = resolveTitle(booking.title, gender);
+  const collectionType =
+    booking.collectionType ||
+    (booking.type === 'sample_collection' ? 'Home Collection' : 'Inside');
+  const isOutside = collectionType.toLowerCase() !== 'inside';
+  const referedDr = booking.referedDr || booking.doctorName || 'Self Referral / OPD Desk';
+  const doctorForCommission = booking.doctorForCommission || referedDr;
+  const referedDrId = booking.referedDrId || '';
+  const commissionDoctorId = booking.commissionDoctorId || referedDrId;
+
   const tests =
     Array.isArray(booking.tests) && booking.tests.length > 0
       ? booking.tests.map((t) => ({
@@ -179,10 +189,16 @@ function formatBookingForLIS(booking) {
       age_unit: booking.ageUnit || 'Years',
       gender,
       regDate: formatYyyyMmDd(booking.preferredDate || booking.createdAt),
-      collectionType:
-        booking.collectionType ||
-        (booking.type === 'sample_collection' ? 'Home Collection' : 'Inside'),
-      referedDr: booking.referedDr || booking.doctorName || 'Self',
+      collectionType,
+      sampleType: isOutside ? 'Outside' : 'Inside',
+      outsideSample: isOutside,
+      referedDr,
+      referedDrId,
+      doctorForCommission,
+      commissionDoctor: doctorForCommission,
+      commissionDoctorId,
+      referringAgent: booking.referringAgent || '',
+      collectionCenter: booking.collectionCenter || 'Main Diagnostic Lab (Central)',
       branch: booking.branch || '0',
       address: booking.address || '',
       email: booking.email || '',
@@ -239,6 +255,11 @@ export const createBooking = async (req, res) => {
       collectionType: rawCollectionType,
       sampleType,
       referedDr: rawReferedDr,
+      referedDrId: rawReferedDrId,
+      doctorForCommission: rawDoctorForCommission,
+      commissionDoctorId: rawCommissionDoctorId,
+      referringAgent: rawReferringAgent,
+      collectionCenter: rawCollectionCenter,
       referredBy,
       branch,
       department,
@@ -283,7 +304,26 @@ export const createBooking = async (req, res) => {
       rawCollectionType ||
       sampleType ||
       (type === 'sample_collection' ? 'Home Collection' : 'Inside');
-    const referedDr = (rawReferedDr || referredBy || doctorName || 'Self').trim();
+    const referedDr = (rawReferedDr || referredBy || doctorName || 'Self Referral / OPD Desk').trim();
+    const doctorForCommission = (rawDoctorForCommission || referedDr).trim();
+    const referringAgent = String(rawReferringAgent || '').trim();
+    const collectionCenter = String(rawCollectionCenter || 'Main Diagnostic Lab (Central)').trim();
+
+    let referedDrId = String(rawReferedDrId || '').trim();
+    let commissionDoctorId = String(rawCommissionDoctorId || referedDrId).trim();
+    if (!referedDrId && referedDr) {
+      try {
+        const matchedDoc = await Doctor.findOne({
+          name: new RegExp(`^${escapeRegex(referedDr)}$`, 'i'),
+        })
+          .select('lisDocId')
+          .lean();
+        if (matchedDoc?.lisDocId) {
+          referedDrId = matchedDoc.lisDocId;
+          if (!commissionDoctorId) commissionDoctorId = matchedDoc.lisDocId;
+        }
+      } catch (_) {}
+    }
 
     const candidateTests = rawTests || tests || [];
     const structuredTests = await resolveStructuredTests(candidateTests);
@@ -310,6 +350,11 @@ export const createBooking = async (req, res) => {
         gender,
         collectionType,
         referedDr,
+        referedDrId,
+        doctorForCommission,
+        commissionDoctorId,
+        referringAgent,
+        collectionCenter,
         branch: branch || '0',
         department: department || undefined,
         doctorName: doctorName || undefined,
@@ -383,6 +428,11 @@ export const createBooking = async (req, res) => {
           gender,
           collectionType,
           referedDr,
+          referedDrId,
+          doctorForCommission,
+          commissionDoctorId,
+          referringAgent,
+          collectionCenter,
           branch: branch || '0',
           preferredDate: preferredDate || new Date(),
           address: fullAddress,

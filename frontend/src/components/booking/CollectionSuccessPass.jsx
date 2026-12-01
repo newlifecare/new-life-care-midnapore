@@ -34,6 +34,9 @@ export default function CollectionSuccessPass({ booking, onBookAnother }) {
     date,
     timeSlot,
     referedDr,
+    doctorForCommission,
+    referringAgent,
+    collectionCenter,
     selectedTests = [],
     totalPrice = 0,
     hasEnquiryItems = false,
@@ -92,14 +95,30 @@ export default function CollectionSuccessPass({ booking, onBookAnother }) {
                   {title ? `${title} ` : ''}{fullName}
                 </p>
                 <p className="text-xs text-slate-500">
-                  {age} {ageUnit || 'Years'} • {gender} • Ref: {referedDr || 'Self'}
+                  {age} {ageUnit || 'Years'} • {gender}
                 </p>
+                <p className="text-xs text-slate-500">
+                  Refer Doctor: <strong className="text-slate-700">{referedDr || 'Self Referral / OPD Desk'}</strong>
+                </p>
+                <p className="text-xs text-slate-500">
+                  Commission Doctor: <strong className="text-slate-700">{doctorForCommission || referedDr || 'Self Referral / OPD Desk'}</strong>
+                </p>
+                {referringAgent && (
+                  <p className="text-xs text-slate-500">
+                    Referring Agent: <strong className="text-slate-700">{referringAgent}</strong>
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2 text-slate-700">
               <Phone className="w-4 h-4 text-sky-600 shrink-0" />
               <span className="font-semibold">{phone}</span>
             </div>
+            {collectionCenter && (
+              <p className="text-xs text-slate-500">
+                Center: <strong className="text-slate-700">{collectionCenter}</strong>
+              </p>
+            )}
           </div>
 
           <div className="space-y-2.5">

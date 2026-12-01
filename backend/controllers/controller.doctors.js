@@ -6,7 +6,9 @@ import { uploadImageBuffer, deleteCloudinaryImage } from '../utils/cloudinary.js
  */
 export const getDoctors = async (req, res) => {
   try {
-    const doctors = await Doctor.find().sort({ order: 1, name: 1 }).lean();
+    const includeReferralDesk = String(req.query.includeReferralDesk || '').toLowerCase() === 'true';
+    const filter = includeReferralDesk ? {} : { isReferralOnly: { $ne: true } };
+    const doctors = await Doctor.find(filter).sort({ order: 1, name: 1 }).lean();
     return res.json({ success: true, data: doctors });
   } catch (error) {
     console.error('[getDoctors]', error);

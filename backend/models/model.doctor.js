@@ -16,6 +16,8 @@ const doctorSchema = new mongoose.Schema({
   phone: { type: String, default: '' },
   about: { type: String, default: '' },
   available: { type: Boolean, default: true },
+  lisDocId: { type: String, trim: true, default: '' },
+  isReferralOnly: { type: Boolean, default: false },
   order: { type: Number, default: 0 },
   createdAt: { type: Date, default: Date.now },
 });

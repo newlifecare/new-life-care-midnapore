@@ -19,8 +19,9 @@ import {
   ShieldCheck,
   QrCode,
   PhoneCall,
+  UserCheck,
 } from 'lucide-react';
-import { createBooking, getTestCatalog } from '../services/api';
+import { createBooking, getTestCatalog, getDoctors } from '../services/api';
 import PageTransition from '../components/PageTransition';
 import PageHero from '../components/PageHero';
 import TestCartSelector from '../components/booking/TestCartSelector';
@@ -29,6 +30,9 @@ import CollectionSuccessPass from '../components/booking/CollectionSuccessPass';
 const TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
 const GENDERS = ['Male', 'Female', 'Transgender'];
 const AGE_UNITS = ['Years', 'Months', 'Days'];
+const COLLECTION_CENTERS = [
+  'Main Diagnostic Lab (Central)',
+];
 
 const COLLECTION_SLOTS = [
   { id: '6:30 AM – 8:30 AM', label: '6:30 AM – 8:30 AM', tag: 'Best for Fasting' },
@@ -73,6 +77,12 @@ const INITIAL_FORM = {
   mobile2: '',
   email: '',
   referedDr: '',
+  referedDrId: '',
+  doctorForCommission: '',
+  commissionDoctorId: '',
+  customReferedDr: '',
+  referringAgent: '',
+  collectionCenter: '',
   collectionType: 'Home Collection',
   address: '',
   city: '',
@@ -85,6 +95,7 @@ export default function BookCollectionPage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [tests, setTests] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [testsLoading, setTestsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -94,16 +105,14 @@ export default function BookCollectionPage() {
 
   useEffect(() => {
     let mounted = true;
-    getTestCatalog()
-      .then((data) => {
+    Promise.all([
+      getTestCatalog().catch(() => []),
+      getDoctors({ includeReferralDesk: true }).catch(() => []),
+    ])
+      .then(([testData, docData]) => {
         if (!mounted) return;
-        setTests(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        if (mounted) {
-          setTests([]);
-          toast.error('Could not load live test catalog.');
-        }
+        setTests(Array.isArray(testData) ? testData : []);
+        setDoctors(Array.isArray(docData) ? docData : []);
       })
       .finally(() => {
         if (mounted) setTestsLoading(false);
@@ -117,7 +126,28 @@ export default function BookCollectionPage() {
   const hasEnquiryItems = selectedTests.some((t) => !(Number(t.price) > 0));
 
   const handleChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === 'referedDr') {
+        if (value === '__OTHER__') {
+          next.referedDrId = '';
+          next.doctorForCommission = prev.customReferedDr;
+          next.commissionDoctorId = '';
+        } else {
+          const matched = doctors.find((d) => d.name === value);
+          const docId = matched?.lisDocId || '';
+          next.referedDrId = docId;
+          // Keep Referral Doctor and Doctor For Commission identically synced
+          next.doctorForCommission = value;
+          next.commissionDoctorId = docId;
+          next.customReferedDr = '';
+        }
+      } else if (field === 'customReferedDr') {
+        next.doctorForCommission = value;
+        next.commissionDoctorId = '';
+      }
+      return next;
+    });
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
   };
 
@@ -132,6 +162,9 @@ export default function BookCollectionPage() {
     if (errors.tests) setErrors((prev) => ({ ...prev, tests: '' }));
   };
 
+  const resolvedReferDoctor =
+    form.referedDr === '__OTHER__' ? form.customReferedDr.trim() : form.referedDr.trim();
+
   const validate = () => {
     const errs = {};
     if (!form.fullName.trim()) errs.fullName = 'Patient full name is required.';
@@ -145,6 +178,9 @@ export default function BookCollectionPage() {
     }
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       errs.email = 'Enter a valid email address.';
+    }
+    if (!resolvedReferDoctor) {
+      errs.referedDr = 'Please select a Refer Doctor (or Self Referral / OPD Desk).';
     }
     if (form.collectionType === 'Home Collection' && !form.address.trim()) {
       errs.address = 'Doorstep collection address is required.';
@@ -165,11 +201,15 @@ export default function BookCollectionPage() {
       return;
     }
 
+    const finalDoctor = resolvedReferDoctor;
+    const finalCommissionDoctor = form.doctorForCommission.trim() || finalDoctor;
+
     setSubmitting(true);
     try {
       const payload = {
         type: 'sample_collection',
         collectionType: form.collectionType,
+        sampleType: form.collectionType === 'Inside' ? 'Inside' : 'Outside',
         title: form.title,
         fullName: form.fullName.trim(),
         age: Number(form.age),
@@ -178,7 +218,12 @@ export default function BookCollectionPage() {
         phone: form.phone.trim(),
         mobile2: form.mobile2.trim(),
         email: form.email.trim(),
-        referedDr: form.referedDr.trim() || 'Self',
+        referedDr: finalDoctor,
+        referedDrId: form.referedDrId,
+        doctorForCommission: finalCommissionDoctor,
+        commissionDoctorId: form.commissionDoctorId || form.referedDrId,
+        referringAgent: form.referringAgent.trim(),
+        collectionCenter: form.collectionCenter || 'Main Diagnostic Lab (Central)',
         address: form.collectionType === 'Inside' ? 'Walk-In at Keranitola Centre' : form.address.trim(),
         city: form.collectionType === 'Inside' ? '' : form.city.trim(),
         date: form.date,
@@ -196,10 +241,14 @@ export default function BookCollectionPage() {
       };
 
       const result = await createBooking(payload);
-      const generatedId = result?.bookingId || result?.id || `BK-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+      const generatedId =
+        result?.bookingId || result?.id || `BK-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
 
       setConfirmedBooking({
         ...form,
+        referedDr: finalDoctor,
+        doctorForCommission: finalCommissionDoctor,
+        collectionCenter: payload.collectionCenter,
         bookingId: generatedId,
         selectedTests,
         totalPrice,
@@ -286,16 +335,16 @@ export default function BookCollectionPage() {
               </div>
 
               <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-                {/* ── LEFT COLUMN: 01 Name -> 02 Address -> 03 Tests ── */}
+                {/* ── LEFT COLUMN: 01 Patient -> 02 Address -> 03 Tests ── */}
                 <div className="lg:col-span-8 space-y-7 min-w-0">
-                  {/* STEP 01: Patient Details */}
+                  {/* STEP 01: Patient Details + LIS Doctor/Commission/Agent/Center */}
                   <section className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-7">
                     <span className="text-[11px] font-black uppercase tracking-wider text-[#d91d24]">
                       Step 01 • Patient Demographics (LIS Verified)
                     </span>
                     <h2 className="text-lg sm:text-xl font-black font-nunito text-slate-900 flex items-center gap-2 mb-5">
                       <User className="w-5 h-5 text-[#07478f]" />
-                      Patient Information
+                      Patient & Referral Information
                     </h2>
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
@@ -317,7 +366,7 @@ export default function BookCollectionPage() {
 
                       {/* Full Name */}
                       <div className="sm:col-span-9 md:col-span-10 min-w-0">
-                        <FieldWrap label="Full Name" required icon={User} error={errors.fullName}>
+                        <FieldWrap label="Patient Name" required icon={User} error={errors.fullName}>
                           <input
                             type="text"
                             placeholder="Enter patient's full name"
@@ -374,19 +423,6 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      {/* Referred Doctor */}
-                      <div className="sm:col-span-4 min-w-0">
-                        <FieldWrap label="Referred Doctor" icon={Stethoscope} hint="Defaults to Self if blank">
-                          <input
-                            type="text"
-                            placeholder="Self or Doctor Name"
-                            value={form.referedDr}
-                            onChange={(e) => handleChange('referedDr', e.target.value)}
-                            className={`${inputBase} pl-9 pr-3 border-slate-200`}
-                          />
-                        </FieldWrap>
-                      </div>
-
                       {/* Mobile */}
                       <div className="sm:col-span-4 min-w-0">
                         <FieldWrap label="Mobile Number" required icon={Phone} error={errors.phone}>
@@ -401,8 +437,87 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
+                      {/* Refer Doctor (From Master Catalog) */}
+                      <div className="sm:col-span-6 min-w-0">
+                        <FieldWrap label="Refer Doctor" required icon={Stethoscope} error={errors.referedDr}>
+                          <select
+                            value={form.referedDr}
+                            onChange={(e) => handleChange('referedDr', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 cursor-pointer ${errors.referedDr ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
+                          >
+                            <option value="">Select Refer Doctor</option>
+                            {doctors.map((d) => (
+                              <option key={d._id || d.name} value={d.name}>
+                                {d.name}{d.qualification ? ` — ${d.qualification}` : ''}
+                              </option>
+                            ))}
+                            <option value="__OTHER__">Other Doctor (Type Name)</option>
+                          </select>
+                        </FieldWrap>
+                      </div>
+
+                      {/* Doctor For Commission (Auto-synced identically with Refer Doctor) */}
+                      <div className="sm:col-span-6 min-w-0">
+                        <FieldWrap
+                          label="Doctor For Commission"
+                          icon={UserCheck}
+                          hint="Auto-synced identically with Refer Doctor"
+                        >
+                          <input
+                            type="text"
+                            readOnly
+                            placeholder="Matches Refer Doctor"
+                            value={form.doctorForCommission}
+                            className={`${inputBase} pl-9 pr-3 bg-slate-50 text-slate-700 border-slate-200 cursor-not-allowed`}
+                          />
+                        </FieldWrap>
+                      </div>
+
+                      {form.referedDr === '__OTHER__' && (
+                        <div className="sm:col-span-12 min-w-0">
+                          <FieldWrap label="Custom Refer Doctor Name" required icon={Stethoscope}>
+                            <input
+                              type="text"
+                              placeholder="Enter referring doctor's full name"
+                              value={form.customReferedDr}
+                              onChange={(e) => handleChange('customReferedDr', e.target.value)}
+                              className={`${inputBase} pl-9 pr-3 border-slate-200`}
+                            />
+                          </FieldWrap>
+                        </div>
+                      )}
+
+                      {/* Referring Agent */}
+                      <div className="sm:col-span-6 min-w-0">
+                        <FieldWrap label="Referring Agent" icon={User} hint="Optional (if referred by an agent)">
+                          <input
+                            type="text"
+                            placeholder="Agent name or ID (optional)"
+                            value={form.referringAgent}
+                            onChange={(e) => handleChange('referringAgent', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 border-slate-200`}
+                          />
+                        </FieldWrap>
+                      </div>
+
+                      {/* Collection Center */}
+                      <div className="sm:col-span-6 min-w-0">
+                        <FieldWrap label="Collection Center" icon={Building2}>
+                          <select
+                            value={form.collectionCenter}
+                            onChange={(e) => handleChange('collectionCenter', e.target.value)}
+                            className={`${inputBase} pl-9 pr-3 cursor-pointer border-slate-200`}
+                          >
+                            <option value="">Select Collection Center</option>
+                            {COLLECTION_CENTERS.map((c) => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
+                          </select>
+                        </FieldWrap>
+                      </div>
+
                       {/* Alternate Mobile */}
-                      <div className="sm:col-span-4 min-w-0">
+                      <div className="sm:col-span-6 min-w-0">
                         <FieldWrap label="Alternate Mobile" icon={Phone} error={errors.mobile2}>
                           <input
                             type="tel"
@@ -416,7 +531,7 @@ export default function BookCollectionPage() {
                       </div>
 
                       {/* Email */}
-                      <div className="sm:col-span-4 min-w-0">
+                      <div className="sm:col-span-6 min-w-0">
                         <FieldWrap label="Email (For Reports)" icon={Mail} error={errors.email}>
                           <input
                             type="email"
@@ -434,15 +549,15 @@ export default function BookCollectionPage() {
                   <section className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-7 space-y-5">
                     <div>
                       <span className="text-[11px] font-black uppercase tracking-wider text-[#d91d24]">
-                        Step 02 • Pickup Location & Schedule
+                        Step 02 • Sample Type, Address & Schedule
                       </span>
                       <h2 className="text-lg sm:text-xl font-black font-nunito text-slate-900 flex items-center gap-2">
                         <MapPin className="w-5 h-5 text-[#07478f]" />
-                        Collection Mode, Address & Timing
+                        Collection Address & Timing
                       </h2>
                     </div>
 
-                    {/* Collection Mode Toggle */}
+                    {/* Sample Type Toggle */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <button
                         type="button"
@@ -457,7 +572,7 @@ export default function BookCollectionPage() {
                           <Home className="w-5 h-5" />
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-slate-900">Home Sample Collection</p>
+                          <p className="text-sm font-bold text-slate-900">Outside Sample (Home Collection)</p>
                           <p className="text-[11px] text-slate-500">Technician visits your home</p>
                         </div>
                       </button>
@@ -475,7 +590,7 @@ export default function BookCollectionPage() {
                           <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-slate-900">Walk-In at Centre</p>
+                          <p className="text-sm font-bold text-slate-900">Inside Sample (Centre Visit)</p>
                           <p className="text-[11px] text-slate-500">Pre-book & skip reception queue</p>
                         </div>
                       </button>
@@ -591,7 +706,7 @@ export default function BookCollectionPage() {
                         </h3>
                       </div>
                       <span className="text-[11px] font-bold bg-sky-50 text-[#07478f] px-2.5 py-1 rounded-full border border-sky-200">
-                        {form.collectionType === 'Inside' ? 'Walk-In' : 'Home Pickup'}
+                        {form.collectionType === 'Inside' ? 'Inside' : 'Outside'}
                       </span>
                     </div>
 
@@ -646,12 +761,22 @@ export default function BookCollectionPage() {
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-slate-500 shrink-0">Date:</span>
-                        <span className="font-semibold text-slate-800">{form.date || 'Not selected'}</span>
+                        <span className="text-slate-500 shrink-0">Refer Doctor:</span>
+                        <span className="font-semibold text-slate-800 truncate">
+                          {resolvedReferDoctor || 'Not selected'}
+                        </span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-slate-500 shrink-0">Time:</span>
-                        <span className="font-semibold text-slate-800">{form.timeSlot || 'Not selected'}</span>
+                        <span className="text-slate-500 shrink-0">Commission Dr:</span>
+                        <span className="font-semibold text-slate-800 truncate">
+                          {form.doctorForCommission.trim() || 'Not selected'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">Date & Slot:</span>
+                        <span className="font-semibold text-slate-800 truncate">
+                          {form.date || 'Not set'} {form.timeSlot ? `(${form.timeSlot})` : ''}
+                        </span>
                       </div>
                     </div>
 

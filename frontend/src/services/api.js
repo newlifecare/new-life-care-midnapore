@@ -115,8 +115,8 @@ export const submitContact = async (data) => {
 };
 
 // ─── Doctors ─────────────────────────────────────────────────────────────────
-export const getDoctors = async () => {
-  const res = await api.get('/doctors');
+export const getDoctors = async (params = {}) => {
+  const res = await api.get('/doctors', { params });
   return res.data?.data || res.data || [];
 };
 

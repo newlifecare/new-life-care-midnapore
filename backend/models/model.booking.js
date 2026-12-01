@@ -46,6 +46,31 @@ const bookingSchema = new mongoose.Schema({
     trim: true,
     default: 'Self',
   },
+  referedDrId: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  doctorForCommission: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  commissionDoctorId: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  referringAgent: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  collectionCenter: {
+    type: String,
+    trim: true,
+    default: 'Main Diagnostic Lab (Central)',
+  },
   branch: {
     type: String,
     trim: true,
