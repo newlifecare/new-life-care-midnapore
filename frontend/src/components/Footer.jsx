@@ -155,8 +155,17 @@ export default function Footer() {
           <p className="text-slate-500 text-xs text-center sm:text-left">
             © {new Date().getFullYear()} New Life Care Diagnostic Centre, Midnapore. All rights reserved.
           </p>
-          <div className="flex items-center gap-4 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs text-slate-500">
             <span>Designed with ❤️ for better healthcare</span>
+            <span className="text-slate-700">|</span>
+            <a
+              href="https://web.getcharge.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-sky-400 transition-colors font-medium"
+            >
+              Powered by <span className="text-slate-300 font-semibold">GetCharge</span>
+            </a>
             <span className="text-slate-700">|</span>
             <Link to="/admin/login" className="hover:text-sky-400 transition-colors">
               🔒 Staff / Admin Portal
