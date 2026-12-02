@@ -4,8 +4,6 @@ import HeroSection from '../components/HeroSection'
 import AccreditationRibbon from '../components/home/AccreditationRibbon'
 import InteractiveHealthExplorer from '../components/home/InteractiveHealthExplorer'
 import SmartTestFinder from '../components/home/SmartTestFinder'
-import LabTechnologyShowcase from '../components/home/LabTechnologyShowcase'
-import SampleJourneyVisualizer from '../components/home/SampleJourneyVisualizer'
 import DoorstepCollectionWidget from '../components/home/DoorstepCollectionWidget'
 import DoctorAffiliationSpotlight from '../components/home/DoctorAffiliationSpotlight'
 import PatientTrustWall from '../components/home/PatientTrustWall'
@@ -37,12 +35,6 @@ export default function HomePage() {
 
       {/* ── 4. Smart Health Screener & Interactive Test Finder ───────────────── */}
       <SmartTestFinder />
-
-      {/* ── 5. Engineering Behind Precision: Inside Our Automated Lab ────────── */}
-      <LabTechnologyShowcase />
-
-      {/* ── 6. The 6-Stage Diagnostic Pipeline: From Arm to Report ──────────── */}
-      <SampleJourneyVisualizer />
 
       {/* ── 7. 24/7 Doorstep Collection & Emergency Oxygen Widget ───────────── */}
       <DoorstepCollectionWidget />
