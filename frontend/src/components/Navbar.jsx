@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { HeartPulse, Menu, X, Phone, Bell, ChevronDown } from 'lucide-react'
+import { Menu, X, Bell } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import NoticesModal from './NoticesModal'
 import { getActiveNotices } from '../services/api'
@@ -58,29 +58,6 @@ export default function Navbar() {
           scrolled ? 'bg-white/95 backdrop-blur-md shadow-md' : 'bg-white/90 backdrop-blur-sm'
         }`}
       >
-        {/* Top Info Bar */}
-        <div className="bg-slate-900 text-white text-xs py-1.5 px-4 hidden md:flex items-center justify-between border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
-              <span className="inline-block w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-              NABL M(EL)T Accredited & ISO 9001:2015 Certified
-            </span>
-            <span className="text-slate-500">•</span>
-            <span className="text-slate-300">Keranitola, Station Road, Midnapore</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-sky-300 font-semibold">24/7 Helpline:</span>
-            <a href="tel:9733525031" className="flex items-center gap-1 text-white hover:text-sky-300 transition-colors font-bold">
-              <Phone size={12} className="text-sky-400" />
-              97335 25031
-            </a>
-            <a href="tel:9647393949" className="flex items-center gap-1 text-white hover:text-sky-300 transition-colors font-bold">
-              <Phone size={12} className="text-sky-400" />
-              96473 93949
-            </a>
-          </div>
-        </div>
-
         {/* Main nav */}
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-18">
