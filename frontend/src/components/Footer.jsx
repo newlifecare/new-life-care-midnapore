@@ -124,12 +124,17 @@ export default function Footer() {
             <div className="space-y-3">
               <div className="flex gap-3">
                 <MapPin size={16} className="text-sky-400 mt-0.5 shrink-0" />
-                <p className="text-slate-400 text-sm leading-relaxed">
-                  Keranitola, Station Road,<br />
-                  Near Mahamaya Nursing Home,<br />
+                <a
+                  href="https://maps.app.goo.gl/PkAPTsMb1RKma7Fr9"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-slate-400 hover:text-sky-400 text-sm leading-relaxed transition-colors"
+                >
+                  Keranitola, Midnapore Railway Station Rd,<br />
+                  near Mahamaya Nursing Home Lane,<br />
                   Rabindra Nagar East,<br />
                   Midnapore, West Bengal 721101
-                </p>
+                </a>
               </div>
               <div className="flex items-center gap-3">
                 <Phone size={16} className="text-sky-400 shrink-0" />
@@ -167,15 +172,6 @@ export default function Footer() {
             © {new Date().getFullYear()} New Life Care Diagnostic Centre, Midnapore. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs text-slate-500">
-            <a
-              href="https://web.getcharge.in/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-sky-400 transition-colors font-medium"
-            >
-              Powered by <span className="text-slate-300 font-semibold">GetCharge</span>
-            </a>
-            <span className="text-slate-700">|</span>
             <button
               type="button"
               onClick={() => setPortalOpen(true)}

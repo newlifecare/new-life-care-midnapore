@@ -47,7 +47,7 @@ export default function ContactPage() {
                 </p>
               </div>
               <a
-                href="https://maps.google.com/?q=New+Life+Care+Diagnostic+centre+Keranitola+Midnapore"
+                href="https://maps.app.goo.gl/PkAPTsMb1RKma7Fr9"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 text-sm font-bold text-[#07478f] hover:underline pt-4 border-t border-slate-100"
@@ -114,15 +114,25 @@ export default function ContactPage() {
           </section>
 
           {/* Google Map */}
-          <section aria-label="Centre Map" className="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+          <section aria-label="Centre Map" className="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-3">
             <div className="w-full h-80 sm:h-96 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
               <iframe
                 title="New Life Care Diagnostic Centre Location"
-                src="https://maps.google.com/maps?q=Keranitola+Midnapore+Railway+Station+Rd+near+Mahamaya+Nursing+Home+Lane+Midnapore+West+Bengal+721101&t=&z=15&ie=UTF8&iwloc=&output=embed"
+                src="https://maps.google.com/maps?q=New+Life+Care+Diagnostic+Centre+Keranitola+Midnapore+Railway+Station+Rd+near+Mahamaya+Nursing+Home+Lane+Rabindra+Nagar+East+Midnapore+West+Bengal+721101&t=&z=16&ie=UTF8&iwloc=&output=embed"
                 className="w-full h-full border-0"
                 loading="lazy"
                 allowFullScreen
               />
+            </div>
+            <div className="flex justify-end">
+              <a
+                href="https://maps.app.goo.gl/PkAPTsMb1RKma7Fr9"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#07478f] hover:underline"
+              >
+                Open Exact Location in Google Maps App &rarr;
+              </a>
             </div>
           </section>
         </div>
