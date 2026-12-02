@@ -3,7 +3,6 @@ import PageTransition from '../components/PageTransition'
 import HeroSection from '../components/HeroSection'
 import AccreditationRibbon from '../components/home/AccreditationRibbon'
 import InteractiveHealthExplorer from '../components/home/InteractiveHealthExplorer'
-import SmartTestFinder from '../components/home/SmartTestFinder'
 import DoorstepCollectionWidget from '../components/home/DoorstepCollectionWidget'
 import DoctorAffiliationSpotlight from '../components/home/DoctorAffiliationSpotlight'
 import PatientTrustWall from '../components/home/PatientTrustWall'
@@ -32,9 +31,6 @@ export default function HomePage() {
 
       {/* ── 3. Interactive Clinical Department Explorer ─────────────────────── */}
       <InteractiveHealthExplorer />
-
-      {/* ── 4. Smart Health Screener & Interactive Test Finder ───────────────── */}
-      <SmartTestFinder />
 
       {/* ── 7. 24/7 Doorstep Collection & Emergency Oxygen Widget ───────────── */}
       <DoorstepCollectionWidget />
