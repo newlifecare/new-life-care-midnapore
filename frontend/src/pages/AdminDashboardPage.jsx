@@ -50,7 +50,6 @@ import {
   updateNotice,
   deleteNotice,
   getAdminBookings,
-  updateBookingStatus,
   getTestCatalog,
   syncTestsFromLIS,
   getSyncStatus,
@@ -75,6 +74,7 @@ export default function AdminDashboardPage() {
   const [tests, setTests] = useState([])
   const [testCategoryFilter, setTestCategoryFilter] = useState('ALL')
   const [testSearchTerm, setTestSearchTerm] = useState('')
+  const [bookingSearchTerm, setBookingSearchTerm] = useState('')
   const [loadingData, setLoadingData] = useState(false)
   const [selectedBookingBarcode, setSelectedBookingBarcode] = useState(null)
 
@@ -494,17 +494,6 @@ export default function AdminDashboardPage() {
     }
   }
 
-  // ─── Booking Status Update Handler ─────────────────────────────────────────
-  const handleUpdateBookingStatus = async (id, status) => {
-    try {
-      await updateBookingStatus(id, status)
-      toast.success(`Booking marked as ${status}`)
-      setBookings(bookings.map((b) => (b._id === id ? { ...b, status } : b)))
-    } catch (err) {
-      toast.error('Failed to update status')
-    }
-  }
-
   return (
     <PageTransition>
       <Helmet>
@@ -887,136 +876,236 @@ export default function AdminDashboardPage() {
           )}
 
           {/* TAB 5: BOOKINGS MANAGER */}
-          {activeTab === 'bookings' && (
+          {activeTab === 'bookings' && (() => {
+            const getBookingTotalLabel = (b) => {
+              const structured = Array.isArray(b.tests) ? b.tests : []
+              const computedSum = structured.reduce((acc, t) => acc + (Number(t.price) || 0), 0)
+              const total = Number(b.totalAmount) || computedSum
+              const hasEnquiry = structured.some((t) => !(Number(t.price) > 0))
+              if (total > 0) {
+                return hasEnquiry ? `₹${total} + Enquiry` : `₹${total}`
+              }
+              if (structured.length > 0 || (Array.isArray(b.testsRequested) && b.testsRequested.length > 0)) {
+                return 'On Enquiry'
+              }
+              return 'Consultation'
+            }
+
+            const q = bookingSearchTerm.trim().toLowerCase()
+            const filteredBookings = bookings.filter((b) => {
+              if (!q) return true
+              const hay = `${b.bookingId || ''} ${b.lisReferenceId || ''} ${b.patientName || ''} ${b.phone || ''} ${b.referedDr || ''}`.toLowerCase()
+              return hay.includes(q)
+            })
+
+            return (
             <div className="space-y-6">
-              <p className="text-sm text-slate-500">
-                Patient bookings forwarded through our middleman gateway. Manage status and check requested tests.
-              </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-sm text-slate-500">
+                  Complete patient bookings, referral details, requested tests, and pricing breakdown.
+                </p>
+                <div className="relative w-full sm:w-80">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search Booking ID, patient, or phone..."
+                    value={bookingSearchTerm}
+                    onChange={(e) => setBookingSearchTerm(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+              </div>
 
               <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
                       <tr>
-                        <th className="px-6 py-4">Booking / Barcode ID</th>
-                        <th className="px-6 py-4">Patient & Phone</th>
-                        <th className="px-6 py-4">Type</th>
-                        <th className="px-6 py-4">Appointment Date/Slot</th>
-                        <th className="px-6 py-4">Doctor / Address / Tests</th>
-                        <th className="px-6 py-4">Status</th>
-                        <th className="px-6 py-4">Actions</th>
+                        <th className="px-5 py-4">Booking / Barcode ID</th>
+                        <th className="px-5 py-4">Patient Details</th>
+                        <th className="px-5 py-4">Collection & Schedule</th>
+                        <th className="px-5 py-4">Referral, Address & Tests</th>
+                        <th className="px-5 py-4 text-right">Amount</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {bookings.length === 0 ? (
+                      {filteredBookings.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="px-6 py-10 text-center text-slate-400">
-                            No patient bookings registered yet.
+                          <td colSpan={5} className="px-6 py-10 text-center text-slate-400">
+                            {bookings.length === 0
+                              ? 'No patient bookings registered yet.'
+                              : 'No bookings match your search.'}
                           </td>
                         </tr>
                       ) : (
-                        bookings.map((b) => {
-                          const publicCode = b.bookingId || b._id;
+                        filteredBookings.map((b) => {
+                          const publicCode = b.bookingId || b._id
+                          const totalLabel = getBookingTotalLabel(b)
+                          const structuredTests = Array.isArray(b.tests) && b.tests.length > 0 ? b.tests : null
+
                           return (
-                          <tr key={b._id} className="hover:bg-slate-50/50">
-                            <td className="px-6 py-4">
-                              <div className="flex flex-col items-start gap-1.5">
-                                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#07478f] bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg">
-                                  {publicCode}
+                            <tr key={b._id} className="hover:bg-slate-50/60 align-top">
+                              {/* 1. Booking / Barcode ID */}
+                              <td className="px-5 py-4">
+                                <div className="flex flex-col items-start gap-1.5">
+                                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#07478f] bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg">
+                                    {publicCode}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        navigator.clipboard?.writeText(publicCode)
+                                        toast.success(`Copied ${publicCode}`)
+                                      }}
+                                      title="Copy Booking ID"
+                                      className="text-sky-500 hover:text-sky-700 cursor-pointer"
+                                    >
+                                      <Copy className="w-3 h-3" />
+                                    </button>
+                                  </span>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      navigator.clipboard?.writeText(publicCode);
-                                      toast.success(`Copied ${publicCode}`);
-                                    }}
-                                    title="Copy Booking ID"
-                                    className="text-sky-500 hover:text-sky-700 cursor-pointer"
+                                    onClick={() => setSelectedBookingBarcode(b)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:text-[#07478f] underline cursor-pointer"
                                   >
-                                    <Copy className="w-3 h-3" />
+                                    <QrCode className="w-3.5 h-3.5" /> Details & Barcode
                                   </button>
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedBookingBarcode(b)}
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#07478f] underline cursor-pointer"
-                                >
-                                  <QrCode className="w-3 h-3" /> View Barcode
-                                </button>
-                                {b.lisReferenceId && (
-                                  <span className="text-[10px] font-mono text-slate-400">
-                                    LIS: {b.lisReferenceId}
-                                  </span>
+                                  {b.lisReferenceId && (
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                      LIS: {b.lisReferenceId}
+                                    </span>
+                                  )}
+                                  {b.createdAt && (
+                                    <span className="text-[10px] text-slate-400">
+                                      Booked: {new Date(b.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+
+                              {/* 2. Patient Details */}
+                              <td className="px-5 py-4 space-y-1">
+                                <p className="font-bold text-slate-800">
+                                  {b.title ? `${b.title} ` : ''}{b.patientName}
+                                </p>
+                                {(b.age !== undefined && b.age !== null || b.gender) && (
+                                  <p className="text-xs text-slate-600">
+                                    {b.age !== undefined && b.age !== null ? `${b.age} ${b.ageUnit || 'Years'}` : ''}
+                                    {b.age !== undefined && b.age !== null && b.gender ? ' • ' : ''}
+                                    {b.gender || ''}
+                                  </p>
                                 )}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4">
-                              <p className="font-bold text-slate-800">
-                                {b.title ? `${b.title} ` : ''}{b.patientName}
-                              </p>
-                              {(b.age || b.gender) && (
-                                <p className="text-[11px] text-slate-500">
-                                  {b.age ? `${b.age} ${b.ageUnit || 'Yrs'}` : ''}{b.age && b.gender ? ' • ' : ''}{b.gender || ''}
+                                <p className="text-xs">
+                                  <a href={`tel:${b.phone}`} className="font-semibold text-sky-600 hover:underline">
+                                    {b.phone}
+                                  </a>
                                 </p>
-                              )}
-                              <a href={`tel:${b.phone}`} className="text-xs text-sky-600 hover:underline">
-                                {b.phone}
-                              </a>
-                            </td>
-                            <td className="px-6 py-4">
-                              <span
-                                className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                                  b.type === 'sample_collection'
-                                    ? 'bg-purple-100 text-purple-700'
-                                    : 'bg-blue-100 text-blue-700'
-                                }`}
-                              >
-                                {b.type === 'sample_collection' ? 'Home Pickup' : 'Consultation'}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 text-xs text-slate-600">
-                              <p className="font-medium text-slate-800">
-                                {new Date(b.preferredDate).toLocaleDateString('en-IN')}
-                              </p>
-                              <p className="text-slate-400">{b.preferredTimeSlot}</p>
-                            </td>
-                            <td className="px-6 py-4 text-xs text-slate-600 max-w-xs">
-                              {(b.referedDr || b.doctorName) && (
-                                <p><strong>Ref / Doctor:</strong> {b.doctorName || b.referedDr}</p>
-                              )}
-                              {b.address && <p><strong>Address:</strong> {b.address}</p>}
-                              {Array.isArray(b.testsRequested) && b.testsRequested.length > 0 && (
-                                <p className="truncate text-slate-500">
-                                  <strong>Tests:</strong> {b.testsRequested.join(', ')}
+                                {b.email && (
+                                  <p className="text-[11px] text-slate-400 truncate max-w-[180px]">{b.email}</p>
+                                )}
+                              </td>
+
+                              {/* 3. Collection & Schedule */}
+                              <td className="px-5 py-4 text-xs text-slate-600 space-y-1.5">
+                                <span
+                                  className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                                    b.type === 'consultation'
+                                      ? 'bg-blue-100 text-blue-700'
+                                      : b.collectionType === 'Inside'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-purple-100 text-purple-700'
+                                  }`}
+                                >
+                                  {b.type === 'consultation'
+                                    ? 'Consultation'
+                                    : b.collectionType === 'Inside'
+                                    ? 'Walk-In (Inside)'
+                                    : 'Home Collection'}
+                                </span>
+                                <p className="font-semibold text-slate-800">
+                                  {new Date(b.preferredDate).toLocaleDateString('en-IN')}
                                 </p>
-                              )}
-                            </td>
-                            <td className="px-6 py-4">
-                              <span
-                                className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                                  b.status === 'confirmed'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : b.status === 'completed'
-                                    ? 'bg-sky-100 text-sky-800'
-                                    : 'bg-rose-100 text-rose-800'
-                                }`}
-                              >
-                                {b.status || 'pending'}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4">
-                              <select
-                                value={b.status || 'pending'}
-                                onChange={(e) => handleUpdateBookingStatus(b._id, e.target.value)}
-                                className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 outline-none font-medium cursor-pointer"
-                              >
-                                <option value="pending">Pending</option>
-                                <option value="confirmed">Confirm</option>
-                                <option value="completed">Complete</option>
-                                <option value="cancelled">Cancel</option>
-                              </select>
-                            </td>
-                          </tr>
-                          );
+                                {b.preferredTimeSlot && (
+                                  <p className="text-slate-500">{b.preferredTimeSlot}</p>
+                                )}
+                                {b.collectionCenter && (
+                                  <p className="text-[11px] text-slate-400">{b.collectionCenter}</p>
+                                )}
+                              </td>
+
+                              {/* 4. Referral, Address & Tests */}
+                              <td className="px-5 py-4 text-xs text-slate-600 max-w-sm space-y-1">
+                                {(b.doctorName || b.referedDr) && (
+                                  <p>
+                                    <strong className="text-slate-700">Refer Dr:</strong>{' '}
+                                    {b.doctorName || b.referedDr}
+                                    {b.referedDrId ? ` (ID: ${b.referedDrId})` : ''}
+                                  </p>
+                                )}
+                                {b.doctorForCommission && (
+                                  <p>
+                                    <strong className="text-slate-700">Commission Dr:</strong>{' '}
+                                    {b.doctorForCommission}
+                                  </p>
+                                )}
+                                {b.referringAgent && (
+                                  <p>
+                                    <strong className="text-slate-700">Agent:</strong> {b.referringAgent}
+                                  </p>
+                                )}
+                                {b.department && (
+                                  <p>
+                                    <strong className="text-slate-700">Dept:</strong> {b.department}
+                                  </p>
+                                )}
+                                {b.address && (
+                                  <p>
+                                    <strong className="text-slate-700">Address:</strong> {b.address}
+                                  </p>
+                                )}
+                                {b.notes && (
+                                  <p className="text-slate-500 italic">
+                                    <strong className="not-italic text-slate-700">Notes:</strong> {b.notes}
+                                  </p>
+                                )}
+                                {structuredTests ? (
+                                  <div className="pt-1 flex flex-wrap gap-1">
+                                    {structuredTests.map((t, idx) => (
+                                      <span
+                                        key={idx}
+                                        className="inline-flex items-center gap-1 text-[11px] bg-slate-100 border border-slate-200 text-slate-700 px-2 py-0.5 rounded-md"
+                                      >
+                                        <span className="font-semibold">{t.name}</span>
+                                        <span className="text-[#07478f] font-bold">
+                                          ({Number(t.price) > 0 ? `₹${t.price}` : 'Enquiry'})
+                                        </span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  Array.isArray(b.testsRequested) &&
+                                  b.testsRequested.length > 0 && (
+                                    <p className="text-slate-600 pt-1">
+                                      <strong className="text-slate-700">Tests:</strong>{' '}
+                                      {b.testsRequested.join(', ')}
+                                    </p>
+                                  )
+                                )}
+                              </td>
+
+                              {/* 5. Total Price */}
+                              <td className="px-5 py-4 text-right whitespace-nowrap">
+                                <span
+                                  className={`inline-block font-black text-sm px-3 py-1 rounded-xl border ${
+                                    Number(b.totalAmount) > 0
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-sky-50 text-[#07478f] border-sky-200'
+                                  }`}
+                                >
+                                  {totalLabel}
+                                </span>
+                              </td>
+                            </tr>
+                          )
                         })
                       )}
                     </tbody>
@@ -1024,7 +1113,8 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </div>
-          )}
+            )
+          })()}
 
           {/* TAB 6: TESTS & PRICING CATALOG */}
           {activeTab === 'tests' && (
@@ -1655,15 +1745,15 @@ export default function AdminDashboardPage() {
         )}
       </AnimatePresence>
 
-      {/* Booking Barcode Preview Modal (For LIS Reception Scan) */}
+      {/* Booking Details & Barcode Preview Modal */}
       <AnimatePresence>
         {selectedBookingBarcode && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-center relative"
+              className="bg-white rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl border border-slate-100 relative my-8"
             >
               <button
                 type="button"
@@ -1673,14 +1763,24 @@ export default function AdminDashboardPage() {
                 <X className="w-5 h-5" />
               </button>
 
-              <h3 className="text-lg font-bold text-slate-800 mb-1">
-                {selectedBookingBarcode.title ? `${selectedBookingBarcode.title} ` : ''}
-                {selectedBookingBarcode.patientName}
-              </h3>
-              <p className="text-xs text-slate-500 mb-5">
-                {selectedBookingBarcode.age ? `${selectedBookingBarcode.age} ${selectedBookingBarcode.ageUnit || 'Years'} • ` : ''}
-                {selectedBookingBarcode.gender || 'Patient'} • {selectedBookingBarcode.phone}
-              </p>
+              <div className="text-center mb-5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-rose-600 block mb-1">
+                  {selectedBookingBarcode.type === 'consultation'
+                    ? 'Doctor Consultation'
+                    : selectedBookingBarcode.collectionType || 'Home Collection'}
+                </span>
+                <h3 className="text-xl font-bold text-slate-900">
+                  {selectedBookingBarcode.title ? `${selectedBookingBarcode.title} ` : ''}
+                  {selectedBookingBarcode.patientName}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {selectedBookingBarcode.age !== undefined && selectedBookingBarcode.age !== null
+                    ? `${selectedBookingBarcode.age} ${selectedBookingBarcode.ageUnit || 'Years'} • `
+                    : ''}
+                  {selectedBookingBarcode.gender || 'Patient'} • {selectedBookingBarcode.phone}
+                  {selectedBookingBarcode.email ? ` • ${selectedBookingBarcode.email}` : ''}
+                </p>
+              </div>
 
               <div className="flex justify-center mb-5">
                 <BarcodeBadge
@@ -1689,13 +1789,83 @@ export default function AdminDashboardPage() {
                 />
               </div>
 
-              {Array.isArray(selectedBookingBarcode.testsRequested) &&
-                selectedBookingBarcode.testsRequested.length > 0 && (
-                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-left text-xs text-slate-600 max-h-32 overflow-y-auto">
-                    <p className="font-bold text-slate-700 mb-1">Requested Tests:</p>
-                    <p>{selectedBookingBarcode.testsRequested.join(', ')}</p>
+              {/* Full Metadata Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-xs mb-4">
+                <div>
+                  <span className="text-slate-400 block">Collection Date & Slot</span>
+                  <strong className="text-slate-800">
+                    {new Date(selectedBookingBarcode.preferredDate).toLocaleDateString('en-IN')} • {selectedBookingBarcode.preferredTimeSlot || '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Collection Center</span>
+                  <strong className="text-slate-800">
+                    {selectedBookingBarcode.collectionCenter || 'Main Diagnostic Lab (Central)'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Refer Doctor</span>
+                  <strong className="text-slate-800">
+                    {selectedBookingBarcode.doctorName || selectedBookingBarcode.referedDr || 'Self'}
+                    {selectedBookingBarcode.referedDrId ? ` (ID: ${selectedBookingBarcode.referedDrId})` : ''}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Doctor For Commission</span>
+                  <strong className="text-slate-800">
+                    {selectedBookingBarcode.doctorForCommission || selectedBookingBarcode.referedDr || 'Self'}
+                  </strong>
+                </div>
+                {selectedBookingBarcode.referringAgent && (
+                  <div>
+                    <span className="text-slate-400 block">Referring Agent</span>
+                    <strong className="text-slate-800">{selectedBookingBarcode.referringAgent}</strong>
                   </div>
                 )}
+                {selectedBookingBarcode.address && (
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-400 block">Address</span>
+                    <strong className="text-slate-800">{selectedBookingBarcode.address}</strong>
+                  </div>
+                )}
+                {selectedBookingBarcode.notes && (
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-400 block">Notes / Instructions</span>
+                    <strong className="text-slate-800">{selectedBookingBarcode.notes}</strong>
+                  </div>
+                )}
+              </div>
+
+              {/* Tests & Price Breakdown */}
+              {(Array.isArray(selectedBookingBarcode.tests) && selectedBookingBarcode.tests.length > 0) ||
+              (Array.isArray(selectedBookingBarcode.testsRequested) && selectedBookingBarcode.testsRequested.length > 0) ? (
+                <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+                  <div className="bg-sky-50/70 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between font-bold text-[#07478f]">
+                    <span>Tests & Price Breakdown</span>
+                    <span>Total: {Number(selectedBookingBarcode.totalAmount) > 0 ? `₹${selectedBookingBarcode.totalAmount}` : 'On Enquiry'}</span>
+                  </div>
+                  <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 px-4">
+                    {Array.isArray(selectedBookingBarcode.tests) && selectedBookingBarcode.tests.length > 0
+                      ? selectedBookingBarcode.tests.map((t, i) => (
+                          <div key={i} className="py-2 flex items-center justify-between gap-2">
+                            <span className="text-slate-700 font-medium">
+                              {t.name}{' '}
+                              {t.id && <span className="text-[10px] font-mono text-slate-400">({t.id} • {t.type})</span>}
+                            </span>
+                            <span className="font-bold text-[#07478f] shrink-0">
+                              {Number(t.price) > 0 ? `₹${t.price}` : 'On Enquiry'}
+                            </span>
+                          </div>
+                        ))
+                      : selectedBookingBarcode.testsRequested.map((name, i) => (
+                          <div key={i} className="py-2 flex items-center justify-between gap-2">
+                            <span className="text-slate-700 font-medium">{name}</span>
+                            <span className="font-bold text-slate-500">On Enquiry</span>
+                          </div>
+                        ))}
+                  </div>
+                </div>
+              ) : null}
             </motion.div>
           </div>
         )}
