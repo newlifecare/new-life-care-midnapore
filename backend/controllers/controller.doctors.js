@@ -74,7 +74,7 @@ export const createDoctor = async (req, res) => {
       name,
       specialization,
       qualification,
-      experience: experience || '10+ Years',
+      experience: experience || '',
       imageUrl,
       cloudinaryPublicId,
       schedule: parsedSchedule,
@@ -113,7 +113,7 @@ export const updateDoctor = async (req, res) => {
     if (name) doctor.name = name;
     if (specialization) doctor.specialization = specialization;
     if (qualification) doctor.qualification = qualification;
-    if (experience) doctor.experience = experience;
+    if (experience !== undefined) doctor.experience = experience;
     if (phone !== undefined) doctor.phone = phone;
     if (about !== undefined) doctor.about = about;
     if (available !== undefined) doctor.available = available === 'true' || available === true;

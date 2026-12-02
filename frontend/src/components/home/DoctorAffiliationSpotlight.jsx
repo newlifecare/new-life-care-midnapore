@@ -98,7 +98,7 @@ export default function DoctorAffiliationSpotlight() {
               const scheduleText =
                 Array.isArray(doc.schedule) && doc.schedule.length > 0
                   ? `${doc.schedule[0].day}: ${doc.schedule[0].time}`
-                  : 'Consultation by Appointment';
+                  : null;
 
               return (
                 <motion.div
@@ -151,10 +151,14 @@ export default function DoctorAffiliationSpotlight() {
                   </div>
 
                   <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs gap-2">
-                    <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 truncate">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="truncate">{scheduleText}</span>
-                    </span>
+                    {scheduleText ? (
+                      <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="truncate">{scheduleText}</span>
+                      </span>
+                    ) : (
+                      <span />
+                    )}
 
                     <Link
                       to={`/book-consultation?doctor=${encodeURIComponent(doc.name)}`}

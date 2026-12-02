@@ -85,7 +85,7 @@ export default function AdminDashboardPage() {
     name: '',
     specialization: '',
     qualification: '',
-    experience: '10+ Years',
+    experience: '',
     phone: '',
     about: '',
     schedule: '',
@@ -226,10 +226,10 @@ export default function AdminDashboardPage() {
         name: doc.name || '',
         specialization: doc.specialization || '',
         qualification: doc.qualification || '',
-        experience: doc.experience || '10+ Years',
+        experience: doc.experience || '',
         phone: doc.phone || '',
         about: doc.about || '',
-        schedule: Array.isArray(doc.schedule) ? JSON.stringify(doc.schedule, null, 2) : '',
+        schedule: Array.isArray(doc.schedule) && doc.schedule.length > 0 ? JSON.stringify(doc.schedule, null, 2) : '',
         imageUrl: doc.imageUrl || '',
         imageFile: null,
       })
@@ -239,10 +239,10 @@ export default function AdminDashboardPage() {
         name: '',
         specialization: '',
         qualification: '',
-        experience: '10+ Years',
+        experience: '',
         phone: '',
         about: '',
-        schedule: '[\n  { "day": "Monday", "time": "10:00 AM – 1:00 PM" }\n]',
+        schedule: '',
         imageUrl: '',
         imageFile: null,
       })
@@ -704,22 +704,26 @@ export default function AdminDashboardPage() {
                           <span className="text-xs font-semibold text-sky-600 bg-sky-50 px-2.5 py-0.5 rounded-full inline-block mt-1">
                             {doc.specialization}
                           </span>
-                          <p className="text-xs text-slate-500 mt-1">{doc.qualification} · {doc.experience}</p>
+                          <p className="text-xs text-slate-500 mt-1">
+                            {doc.qualification}{doc.experience ? ` · ${doc.experience}` : ''}
+                          </p>
                         </div>
                       </div>
 
-                      <div className="space-y-1.5 text-xs text-slate-600 pt-3 border-t border-slate-100 mb-4">
-                        <p className="font-semibold text-slate-700">OPD Timetable:</p>
-                        {Array.isArray(doc.schedule) ? (
-                          doc.schedule.map((s, idx) => (
-                            <p key={idx} className="text-slate-500">
-                              • {s.day}: {s.time}
-                            </p>
-                          ))
-                        ) : (
-                          <p className="text-slate-500">{doc.schedule || 'Consultation by appointment'}</p>
-                        )}
-                      </div>
+                      {((Array.isArray(doc.schedule) && doc.schedule.length > 0) || (typeof doc.schedule === 'string' && doc.schedule.trim())) && (
+                        <div className="space-y-1.5 text-xs text-slate-600 pt-3 border-t border-slate-100 mb-4">
+                          <p className="font-semibold text-slate-700">OPD Timetable:</p>
+                          {Array.isArray(doc.schedule) ? (
+                            doc.schedule.map((s, idx) => (
+                              <p key={idx} className="text-slate-500">
+                                • {s.day}: {s.time}
+                              </p>
+                            ))
+                          ) : (
+                            <p className="text-slate-500">{doc.schedule}</p>
+                          )}
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                         <button

@@ -135,11 +135,13 @@ function DoctorCard({ doctor }) {
         </div>
       </div>
 
-      {/* Experience badge */}
-      <div className="flex items-center gap-2">
-        <Award className="w-4 h-4 text-rose-600 shrink-0" />
-        <span className="text-sm text-slate-600 font-medium">{doctor.experience || '10+ Years'} Experience</span>
-      </div>
+      {/* Experience badge (only if provided) */}
+      {doctor.experience && doctor.experience.trim() && (
+        <div className="flex items-center gap-2">
+          <Award className="w-4 h-4 text-rose-600 shrink-0" />
+          <span className="text-sm text-slate-600 font-medium">{doctor.experience} Experience</span>
+        </div>
+      )}
 
       {doctor.about && (
         <p className="text-slate-500 text-xs leading-relaxed line-clamp-2">
@@ -147,33 +149,32 @@ function DoctorCard({ doctor }) {
         </p>
       )}
 
-      {/* Schedule */}
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <CalendarDays className="w-4 h-4 text-sky-500 shrink-0" />
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-            Consultation / Schedule
-          </span>
+      {/* Schedule (only if provided) */}
+      {Array.isArray(doctor.schedule) && doctor.schedule.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <CalendarDays className="w-4 h-4 text-sky-500 shrink-0" />
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+              Consultation / Schedule
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {doctor.schedule.map((slot, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+              >
+                <span className="text-xs font-bold text-sky-600">
+                  {DAY_SHORT[slot.day] || slot.day}
+                </span>
+                <span className="text-slate-300 text-xs">|</span>
+                <Clock className="w-3 h-3 text-slate-400" />
+                <span className="text-xs text-slate-600">{slot.time}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {(doctor.schedule && doctor.schedule.length > 0
-            ? doctor.schedule
-            : [{ day: 'Monday – Saturday', time: 'Consultation by Appointment' }]
-          ).map((slot, idx) => (
-            <div
-              key={idx}
-              className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
-            >
-              <span className="text-xs font-bold text-sky-600">
-                {DAY_SHORT[slot.day] || slot.day}
-              </span>
-              <span className="text-slate-300 text-xs">|</span>
-              <Clock className="w-3 h-3 text-slate-400" />
-              <span className="text-xs text-slate-600">{slot.time}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Book Button */}
       <Link
