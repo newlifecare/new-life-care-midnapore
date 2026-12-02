@@ -228,7 +228,7 @@ export default function DiagnosticsPage() {
         <title>Diagnostic Tests & Live Pricing | New Life Care Midnapore</title>
         <meta
           name="description"
-          content="Browse 380+ live diagnostic tests, profiles, and health checkup packages with instant pricing from New Life Care Diagnostic Centre in Keranitola, Midnapore."
+          content="Browse live diagnostic tests, profiles, and health checkup packages synced directly from New Life Care Diagnostic Centre in Keranitola, Midnapore."
         />
       </Helmet>
 
