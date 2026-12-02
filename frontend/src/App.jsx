@@ -6,7 +6,6 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Layout from './components/Layout'
 import HomePage from './pages/HomePage'
-import DepartmentsPage from './pages/DepartmentsPage'
 import DoctorsPage from './pages/DoctorsPage'
 import DiagnosticsPage from './pages/DiagnosticsPage'
 import GalleryPage from './pages/GalleryPage'
@@ -57,7 +56,6 @@ export default function App() {
         {/* Public Website with Header & Footer */}
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/departments" element={<DepartmentsPage />} />
           <Route path="/doctors" element={<DoctorsPage />} />
           <Route path="/diagnostics" element={<DiagnosticsPage />} />
           <Route path="/gallery" element={<GalleryPage />} />

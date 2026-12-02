@@ -7,7 +7,6 @@ import { getActiveNotices } from '../services/api'
 
 const navLinks = [
   { label: 'Home', to: '/' },
-  { label: 'Departments', to: '/departments' },
   { label: 'Doctors', to: '/doctors' },
   { label: 'Diagnostics', to: '/diagnostics' },
   { label: 'Gallery', to: '/gallery' },

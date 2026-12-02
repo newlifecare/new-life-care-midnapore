@@ -3,7 +3,6 @@ import { HeartPulse, Phone, MapPin, Clock, Mail } from 'lucide-react'
 
 const quickLinks = [
   { label: 'Home', to: '/' },
-  { label: 'Departments', to: '/departments' },
   { label: 'Our Doctors', to: '/doctors' },
   { label: 'Diagnostic Services', to: '/diagnostics' },
   { label: 'Hospital Gallery', to: '/gallery' },
