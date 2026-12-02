@@ -6,7 +6,6 @@ import {
   Phone,
   Mail,
   MapPin,
-  Calendar,
   Clock,
   CheckCircle2,
   Loader2,
@@ -41,10 +40,6 @@ const COLLECTION_SLOTS = [
   { id: '2:00 PM – 5:00 PM', label: '2:00 PM – 5:00 PM', tag: 'Afternoon' },
   { id: '5:00 PM – 8:00 PM', label: '5:00 PM – 8:00 PM', tag: 'Evening' },
 ];
-
-function todayStr() {
-  return new Date().toISOString().split('T')[0];
-}
 
 const inputBase =
   'w-full min-w-0 border rounded-xl py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none transition-all focus:ring-2 focus:ring-sky-200 focus:border-[#07478f] bg-white';
@@ -86,7 +81,6 @@ const INITIAL_FORM = {
   collectionType: 'Home Collection',
   address: '',
   city: '',
-  date: '',
   timeSlot: '',
   instructions: '',
 };
@@ -185,8 +179,6 @@ export default function BookCollectionPage() {
     if (form.collectionType === 'Home Collection' && !form.address.trim()) {
       errs.address = 'Doorstep collection address is required.';
     }
-    if (!form.date) errs.date = 'Please select a collection date.';
-    else if (form.date < todayStr()) errs.date = 'Collection date cannot be in the past.';
     if (!form.timeSlot) errs.timeSlot = 'Please select a preferred time slot.';
     if (selectedTests.length === 0) errs.tests = 'Please select at least one diagnostic test or package.';
     return errs;
@@ -226,7 +218,6 @@ export default function BookCollectionPage() {
         collectionCenter: form.collectionCenter || 'Main Diagnostic Lab (Central)',
         address: form.collectionType === 'Inside' ? 'Walk-In at Keranitola Centre' : form.address.trim(),
         city: form.collectionType === 'Inside' ? '' : form.city.trim(),
-        date: form.date,
         timeSlot: form.timeSlot,
         instructions: form.instructions.trim(),
         testsRequested: selectedTests.map((t) => ({
@@ -328,7 +319,7 @@ export default function BookCollectionPage() {
                     <Clock className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-black text-slate-800">Same-Day & Next-Day Slots</p>
+                    <p className="text-xs font-black text-slate-800">Flexible Pickup Slots</p>
                     <p className="text-[11px] text-slate-500">Morning fasting pickup from 6:30 AM</p>
                   </div>
                 </div>
@@ -623,48 +614,34 @@ export default function BookCollectionPage() {
                       </div>
                     )}
 
-                    {/* Date & Time Slots */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="sm:col-span-1 min-w-0">
-                        <FieldWrap label="Collection Date" required icon={Calendar} error={errors.date}>
-                          <input
-                            type="date"
-                            min={todayStr()}
-                            value={form.date}
-                            onChange={(e) => handleChange('date', e.target.value)}
-                            className={`${inputBase} pl-9 pr-3 cursor-pointer ${errors.date ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
-                          />
-                        </FieldWrap>
+                    {/* Time Slots */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">
+                        Preferred Time Slot <span className="text-rose-600">*</span>
+                      </label>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                        {COLLECTION_SLOTS.map((slot) => {
+                          const active = form.timeSlot === slot.id;
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              onClick={() => handleChange('timeSlot', slot.id)}
+                              className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#07478f] text-white border-[#07478f] shadow-xs'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300'
+                              }`}
+                            >
+                              <span className="block text-[11px] font-bold leading-tight">{slot.label}</span>
+                              <span className={`block text-[10px] mt-0.5 ${active ? 'text-sky-200' : 'text-slate-400'}`}>
+                                {slot.tag}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-
-                      <div className="sm:col-span-2 min-w-0">
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
-                          Preferred Time Slot <span className="text-rose-600">*</span>
-                        </label>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {COLLECTION_SLOTS.map((slot) => {
-                            const active = form.timeSlot === slot.id;
-                            return (
-                              <button
-                                key={slot.id}
-                                type="button"
-                                onClick={() => handleChange('timeSlot', slot.id)}
-                                className={`px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
-                                  active
-                                    ? 'bg-[#07478f] text-white border-[#07478f] shadow-xs'
-                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300'
-                                }`}
-                              >
-                                <span className="block text-[11px] font-bold leading-tight">{slot.label}</span>
-                                <span className={`block text-[10px] mt-0.5 ${active ? 'text-sky-200' : 'text-slate-400'}`}>
-                                  {slot.tag}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {errors.timeSlot && <p className="text-rose-600 text-xs font-medium mt-1">{errors.timeSlot}</p>}
-                      </div>
+                      {errors.timeSlot && <p className="text-rose-600 text-xs font-medium mt-1">{errors.timeSlot}</p>}
                     </div>
 
                     {/* Notes */}
@@ -773,9 +750,9 @@ export default function BookCollectionPage() {
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-slate-500 shrink-0">Date & Slot:</span>
+                        <span className="text-slate-500 shrink-0">Time Slot:</span>
                         <span className="font-semibold text-slate-800 truncate">
-                          {form.date || 'Not set'} {form.timeSlot ? `(${form.timeSlot})` : ''}
+                          {form.timeSlot || 'Not selected'}
                         </span>
                       </div>
                     </div>

@@ -1025,11 +1025,13 @@ export default function AdminDashboardPage() {
                                     ? 'Walk-In (Inside)'
                                     : 'Home Collection'}
                                 </span>
-                                <p className="font-semibold text-slate-800">
-                                  {new Date(b.preferredDate).toLocaleDateString('en-IN')}
-                                </p>
+                                {b.type === 'consultation' && b.preferredDate && (
+                                  <p className="font-semibold text-slate-800">
+                                    {new Date(b.preferredDate).toLocaleDateString('en-IN')}
+                                  </p>
+                                )}
                                 {b.preferredTimeSlot && (
-                                  <p className="text-slate-500">{b.preferredTimeSlot}</p>
+                                  <p className="text-slate-600 font-medium">{b.preferredTimeSlot}</p>
                                 )}
                                 {b.collectionCenter && (
                                   <p className="text-[11px] text-slate-400">{b.collectionCenter}</p>
@@ -1796,9 +1798,12 @@ export default function AdminDashboardPage() {
               {/* Full Metadata Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-xs mb-4">
                 <div>
-                  <span className="text-slate-400 block">Collection Date & Slot</span>
+                  <span className="text-slate-400 block">Time Slot</span>
                   <strong className="text-slate-800">
-                    {new Date(selectedBookingBarcode.preferredDate).toLocaleDateString('en-IN')} • {selectedBookingBarcode.preferredTimeSlot || '—'}
+                    {selectedBookingBarcode.type === 'consultation' && selectedBookingBarcode.preferredDate
+                      ? `${new Date(selectedBookingBarcode.preferredDate).toLocaleDateString('en-IN')} • `
+                      : ''}
+                    {selectedBookingBarcode.preferredTimeSlot || '—'}
                   </strong>
                 </div>
                 <div>

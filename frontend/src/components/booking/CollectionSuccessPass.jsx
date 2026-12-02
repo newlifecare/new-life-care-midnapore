@@ -2,7 +2,6 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
-  Calendar,
   Clock,
   MapPin,
   Phone,
@@ -31,7 +30,6 @@ export default function CollectionSuccessPass({ booking, onBookAnother }) {
     collectionType,
     address,
     city,
-    date,
     timeSlot,
     referedDr,
     doctorForCommission,
@@ -126,9 +124,6 @@ export default function CollectionSuccessPass({ booking, onBookAnother }) {
               Schedule & Location
             </p>
             <div className="flex items-center gap-2 text-slate-700">
-              <Calendar className="w-4 h-4 text-rose-600 shrink-0" />
-              <span className="font-semibold">{date}</span>
-              <span className="text-slate-300">•</span>
               <Clock className="w-4 h-4 text-rose-600 shrink-0" />
               <span className="font-semibold">{timeSlot}</span>
             </div>
