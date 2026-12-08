@@ -64,6 +64,49 @@ export const uploadImageBuffer = (buffer, folder = 'newlifecare', mimeType = 'im
 };
 
 /**
+ * Upload a prescription (image or PDF) buffer to Cloudinary with resource_type 'auto',
+ * or fallback to Base64 data URI if Cloudinary credentials are missing/fail.
+ */
+export const uploadPrescriptionBuffer = (
+  buffer,
+  folder = 'newlifecare/prescriptions',
+  mimeType = 'image/jpeg'
+) => {
+  return new Promise((resolve) => {
+    if (!isCloudinaryConfigured()) {
+      const base64Data = buffer.toString('base64');
+      return resolve({
+        url: `data:${mimeType};base64,${base64Data}`,
+        publicId: `local-rx-${Date.now()}`,
+      });
+    }
+
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        resource_type: 'auto',
+      },
+      (error, result) => {
+        if (error) {
+          console.error('[Cloudinary Prescription Upload Error]', error);
+          const base64Data = buffer.toString('base64');
+          return resolve({
+            url: `data:${mimeType};base64,${base64Data}`,
+            publicId: `local-rx-fallback-${Date.now()}`,
+          });
+        }
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+        });
+      }
+    );
+
+    uploadStream.end(buffer);
+  });
+};
+
+/**
  * Delete an image by publicId from Cloudinary.
  */
 export const deleteCloudinaryImage = async (publicId) => {

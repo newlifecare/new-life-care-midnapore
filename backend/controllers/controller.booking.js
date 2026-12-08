@@ -4,6 +4,7 @@ import { Booking } from '../models/model.booking.js';
 import { Doctor } from '../models/model.doctor.js';
 import { TestItem } from '../models/model.test.js';
 import { sendLifeCareBooking, isLifeCareConfigured } from '../utils/service.lifecareserver.js';
+import { uploadPrescriptionBuffer } from '../utils/cloudinary.js';
 
 const VALID_TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
 
@@ -197,7 +198,6 @@ function formatBookingForLIS(booking) {
       doctorForCommission,
       commissionDoctor: doctorForCommission,
       commissionDoctorId,
-      referringAgent: booking.referringAgent || '',
       collectionCenter: booking.collectionCenter || 'Main Diagnostic Lab (Central)',
       branch: booking.branch || '0',
       address: booking.address || '',
@@ -236,6 +236,45 @@ function isAuthorizedExternalFetch(req) {
   return false;
 }
 
+// ─── Upload Prescription (Cloudinary / Base64 fallback) ──────────────────────
+export const uploadPrescription = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please attach a valid image (JPG, PNG, WEBP) or PDF prescription.',
+      });
+    }
+
+    const { url } = await uploadPrescriptionBuffer(
+      req.file.buffer,
+      'newlifecare/prescriptions',
+      req.file.mimetype
+    );
+
+    const nameParts = String(req.file.originalname || '').split('.');
+    let fileExt = nameParts.length > 1 ? nameParts.pop().toUpperCase() : '';
+    if (!fileExt || fileExt.length > 5) {
+      if (req.file.mimetype === 'application/pdf') fileExt = 'PDF';
+      else if (req.file.mimetype.includes('png')) fileExt = 'PNG';
+      else if (req.file.mimetype.includes('webp')) fileExt = 'WEBP';
+      else fileExt = 'JPG';
+    }
+
+    return res.status(200).json({
+      success: true,
+      prescriptionUrl: url,
+      prescriptionExtension: fileExt,
+    });
+  } catch (error) {
+    console.error('[uploadPrescription]', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to upload prescription.',
+    });
+  }
+};
+
 // ─── Create Booking (Consultation or Home Sample Collection) ─────────────────
 export const createBooking = async (req, res) => {
   try {
@@ -256,10 +295,6 @@ export const createBooking = async (req, res) => {
       sampleType,
       referedDr: rawReferedDr,
       referedDrId: rawReferedDrId,
-      doctorForCommission: rawDoctorForCommission,
-      commissionDoctorId: rawCommissionDoctorId,
-      referringAgent: rawReferringAgent,
-      collectionCenter: rawCollectionCenter,
       referredBy,
       branch,
       department,
@@ -305,12 +340,9 @@ export const createBooking = async (req, res) => {
       sampleType ||
       (type === 'sample_collection' ? 'Home Collection' : 'Inside');
     const referedDr = (rawReferedDr || referredBy || doctorName || 'Self Referral / OPD Desk').trim();
-    const doctorForCommission = (rawDoctorForCommission || referedDr).trim();
-    const referringAgent = String(rawReferringAgent || '').trim();
-    const collectionCenter = String(rawCollectionCenter || 'Main Diagnostic Lab (Central)').trim();
+    const collectionCenter = 'Main Diagnostic Lab (Central)';
 
     let referedDrId = String(rawReferedDrId || '').trim();
-    let commissionDoctorId = String(rawCommissionDoctorId || referedDrId).trim();
     if (!referedDrId && referedDr) {
       try {
         const matchedDoc = await Doctor.findOne({
@@ -320,10 +352,11 @@ export const createBooking = async (req, res) => {
           .lean();
         if (matchedDoc?.lisDocId) {
           referedDrId = matchedDoc.lisDocId;
-          if (!commissionDoctorId) commissionDoctorId = matchedDoc.lisDocId;
         }
       } catch (_) {}
     }
+    const doctorForCommission = referedDr;
+    const commissionDoctorId = referedDrId;
 
     const candidateTests = rawTests || tests || [];
     const structuredTests = await resolveStructuredTests(candidateTests);
@@ -353,7 +386,6 @@ export const createBooking = async (req, res) => {
         referedDrId,
         doctorForCommission,
         commissionDoctorId,
-        referringAgent,
         collectionCenter,
         branch: branch || '0',
         department: department || undefined,
@@ -365,6 +397,8 @@ export const createBooking = async (req, res) => {
         testsRequested,
         totalAmount: computedTotal,
         notes: bookingNotes,
+        prescriptionUrl: String(prescriptionUrl || '').trim(),
+        prescriptionExtension: String(prescriptionExtension || '').trim().toUpperCase(),
         lisReferenceId: lisBookingId,
       });
 
@@ -431,7 +465,6 @@ export const createBooking = async (req, res) => {
           referedDrId,
           doctorForCommission,
           commissionDoctorId,
-          referringAgent,
           collectionCenter,
           branch: branch || '0',
           preferredDate: preferredDate || new Date(),

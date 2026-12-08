@@ -61,11 +61,6 @@ const bookingSchema = new mongoose.Schema({
     trim: true,
     default: '',
   },
-  referringAgent: {
-    type: String,
-    trim: true,
-    default: '',
-  },
   collectionCenter: {
     type: String,
     trim: true,
@@ -85,6 +80,8 @@ const bookingSchema = new mongoose.Schema({
   testsRequested: [{ type: String }], // human-readable test names
   totalAmount: { type: Number, default: 0 },
   notes: { type: String },
+  prescriptionUrl: { type: String, trim: true, default: '' },
+  prescriptionExtension: { type: String, trim: true, default: '' },
   status: {
     type: String,
     enum: ['pending', 'confirmed', 'cancelled', 'completed'],

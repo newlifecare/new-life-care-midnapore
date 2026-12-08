@@ -10,6 +10,7 @@ import {
   RotateCcw,
   ArrowRight,
   ShieldCheck,
+  FileText,
 } from 'lucide-react';
 import BarcodeBadge from '../BarcodeBadge';
 
@@ -32,9 +33,8 @@ export default function CollectionSuccessPass({ booking, onBookAnother }) {
     city,
     timeSlot,
     referedDr,
-    doctorForCommission,
-    referringAgent,
-    collectionCenter,
+    prescriptionUrl,
+    prescriptionExtension,
     selectedTests = [],
     totalPrice = 0,
     hasEnquiryItems = false,
@@ -98,24 +98,17 @@ export default function CollectionSuccessPass({ booking, onBookAnother }) {
                 <p className="text-xs text-slate-500">
                   Refer Doctor: <strong className="text-slate-700">{referedDr || 'Self Referral / OPD Desk'}</strong>
                 </p>
-                <p className="text-xs text-slate-500">
-                  Commission Doctor: <strong className="text-slate-700">{doctorForCommission || referedDr || 'Self Referral / OPD Desk'}</strong>
-                </p>
-                {referringAgent && (
-                  <p className="text-xs text-slate-500">
-                    Referring Agent: <strong className="text-slate-700">{referringAgent}</strong>
-                  </p>
-                )}
               </div>
             </div>
             <div className="flex items-center gap-2 text-slate-700">
               <Phone className="w-4 h-4 text-sky-600 shrink-0" />
               <span className="font-semibold">{phone}</span>
             </div>
-            {collectionCenter && (
-              <p className="text-xs text-slate-500">
-                Center: <strong className="text-slate-700">{collectionCenter}</strong>
-              </p>
+            {prescriptionUrl && (
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                <FileText className="w-3.5 h-3.5" />
+                <span>Prescription Attached ({prescriptionExtension || 'FILE'})</span>
+              </div>
             )}
           </div>
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'react-hot-toast';
@@ -19,9 +19,11 @@ import {
   ShieldCheck,
   QrCode,
   PhoneCall,
-  UserCheck,
+  ChevronDown,
+  Upload,
+  FileText,
 } from 'lucide-react';
-import { createBooking, getTestCatalog, getDoctors } from '../services/api';
+import { createBooking, uploadPrescription, getTestCatalog, getDoctors } from '../services/api';
 import PageTransition from '../components/PageTransition';
 import PageHero from '../components/PageHero';
 import TestCartSelector from '../components/booking/TestCartSelector';
@@ -30,9 +32,6 @@ import CollectionSuccessPass from '../components/booking/CollectionSuccessPass';
 const TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
 const GENDERS = ['Male', 'Female', 'Transgender'];
 const AGE_UNITS = ['Years', 'Months', 'Days'];
-const COLLECTION_CENTERS = [
-  'Main Diagnostic Lab (Central)',
-];
 
 const COLLECTION_SLOTS = [
   { id: '6:30 AM – 8:30 AM', label: '6:30 AM – 8:30 AM', tag: 'Best for Fasting' },
@@ -74,11 +73,6 @@ const INITIAL_FORM = {
   email: '',
   referedDr: '',
   referedDrId: '',
-  doctorForCommission: '',
-  commissionDoctorId: '',
-  customReferedDr: '',
-  referringAgent: '',
-  collectionCenter: '',
   collectionType: 'Home Collection',
   address: '',
   city: '',
@@ -92,6 +86,12 @@ export default function BookCollectionPage() {
   const [errors, setErrors] = useState({});
   const [tests, setTests] = useState([]);
   const [doctors, setDoctors] = useState([]);
+  const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
+  const doctorComboRef = useRef(null);
+  const [prescriptionFileName, setPrescriptionFileName] = useState('');
+  const [prescriptionUrl, setPrescriptionUrl] = useState('');
+  const [prescriptionExtension, setPrescriptionExtension] = useState('');
+  const [uploadingPrescription, setUploadingPrescription] = useState(false);
   const [testsLoading, setTestsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -140,53 +140,104 @@ export default function BookCollectionPage() {
       );
       setForm((prev) => {
         if (prev.referedDr) return prev;
-        if (matchedDoc) {
-          const docId = matchedDoc.lisDocId || '';
-          return {
-            ...prev,
-            referedDr: matchedDoc.name,
-            referedDrId: docId,
-            doctorForCommission: matchedDoc.name,
-            commissionDoctorId: docId,
-          };
-        }
         return {
           ...prev,
-          referedDr: '__OTHER__',
-          customReferedDr: requestedDoctor.trim(),
-          doctorForCommission: requestedDoctor.trim(),
+          referedDr: matchedDoc ? matchedDoc.name : requestedDoctor.trim(),
+          referedDrId: matchedDoc?.lisDocId || '',
         };
       });
     }
   }, [searchParams, tests, doctors, testsLoading]);
 
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (doctorComboRef.current && !doctorComboRef.current.contains(e.target)) {
+        setDoctorDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const totalPrice = selectedTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
   const hasEnquiryItems = selectedTests.some((t) => !(Number(t.price) > 0));
 
   const handleChange = (field, value) => {
-    setForm((prev) => {
-      const next = { ...prev, [field]: value };
-      if (field === 'referedDr') {
-        if (value === '__OTHER__') {
-          next.referedDrId = '';
-          next.doctorForCommission = prev.customReferedDr;
-          next.commissionDoctorId = '';
-        } else {
-          const matched = doctors.find((d) => d.name === value);
-          const docId = matched?.lisDocId || '';
-          next.referedDrId = docId;
-          // Keep Referral Doctor and Doctor For Commission identically synced
-          next.doctorForCommission = value;
-          next.commissionDoctorId = docId;
-          next.customReferedDr = '';
-        }
-      } else if (field === 'customReferedDr') {
-        next.doctorForCommission = value;
-        next.commissionDoctorId = '';
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
+  const handleReferDoctorInput = (value) => {
+    const matched = doctors.find(
+      (d) => d.name.toLowerCase() === value.trim().toLowerCase()
+    );
+    setForm((prev) => ({
+      ...prev,
+      referedDr: value,
+      referedDrId: matched?.lisDocId || '',
+    }));
+    setDoctorDropdownOpen(true);
+    if (errors.referedDr) setErrors((prev) => ({ ...prev, referedDr: '' }));
+  };
+
+  const selectReferDoctor = (doc) => {
+    setForm((prev) => ({
+      ...prev,
+      referedDr: doc.name,
+      referedDrId: doc.lisDocId || '',
+    }));
+    setDoctorDropdownOpen(false);
+    if (errors.referedDr) setErrors((prev) => ({ ...prev, referedDr: '' }));
+  };
+
+  const filteredDoctors = doctors.filter((d) => {
+    const q = form.referedDr.trim().toLowerCase();
+    if (!q) return true;
+    const hay = `${d.name || ''} ${d.qualification || ''} ${d.specialization || ''} ${d.lisDocId || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  const handlePrescriptionChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isImage = file.type.startsWith('image/');
+    const isPdf = file.type === 'application/pdf';
+    if (!isImage && !isPdf) {
+      toast.error('Please upload an image (JPG, PNG, WEBP) or PDF file.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Prescription file must be 10 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+    setUploadingPrescription(true);
+    setPrescriptionFileName(file.name);
+    try {
+      const res = await uploadPrescription(file);
+      if (res?.prescriptionUrl) {
+        setPrescriptionUrl(res.prescriptionUrl);
+        setPrescriptionExtension(res.prescriptionExtension || '');
+        toast.success('Prescription uploaded!');
+      } else {
+        throw new Error('Invalid upload response');
+      }
+    } catch (err) {
+      setPrescriptionFileName('');
+      setPrescriptionUrl('');
+      setPrescriptionExtension('');
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to upload prescription.');
+    } finally {
+      setUploadingPrescription(false);
+      e.target.value = '';
+    }
+  };
+
+  const clearPrescription = () => {
+    setPrescriptionFileName('');
+    setPrescriptionUrl('');
+    setPrescriptionExtension('');
   };
 
   const toggleTest = (test) => {
@@ -200,8 +251,7 @@ export default function BookCollectionPage() {
     if (errors.tests) setErrors((prev) => ({ ...prev, tests: '' }));
   };
 
-  const resolvedReferDoctor =
-    form.referedDr === '__OTHER__' ? form.customReferedDr.trim() : form.referedDr.trim();
+  const resolvedReferDoctor = form.referedDr.trim();
 
   const validate = () => {
     const errs = {};
@@ -238,7 +288,6 @@ export default function BookCollectionPage() {
     }
 
     const finalDoctor = resolvedReferDoctor;
-    const finalCommissionDoctor = form.doctorForCommission.trim() || finalDoctor;
 
     setSubmitting(true);
     try {
@@ -256,14 +305,16 @@ export default function BookCollectionPage() {
         email: form.email.trim(),
         referedDr: finalDoctor,
         referedDrId: form.referedDrId,
-        doctorForCommission: finalCommissionDoctor,
-        commissionDoctorId: form.commissionDoctorId || form.referedDrId,
-        referringAgent: form.referringAgent.trim(),
-        collectionCenter: form.collectionCenter || 'Main Diagnostic Lab (Central)',
+        doctorForCommission: finalDoctor,
+        commissionDoctorId: form.referedDrId,
+        collectionCenter: 'Main Diagnostic Lab (Central)',
+        branch: '0',
         address: form.collectionType === 'Inside' ? 'Walk-In at Keranitola Centre' : form.address.trim(),
         city: form.collectionType === 'Inside' ? '' : form.city.trim(),
         timeSlot: form.timeSlot,
         instructions: form.instructions.trim(),
+        prescriptionUrl,
+        prescriptionExtension,
         testsRequested: selectedTests.map((t) => ({
           id: t.testCode || t.id || t._id,
           testCode: t.testCode || t.id || '',
@@ -282,8 +333,8 @@ export default function BookCollectionPage() {
       setConfirmedBooking({
         ...form,
         referedDr: finalDoctor,
-        doctorForCommission: finalCommissionDoctor,
-        collectionCenter: payload.collectionCenter,
+        prescriptionUrl,
+        prescriptionExtension,
         bookingId: generatedId,
         selectedTests,
         totalPrice,
@@ -302,6 +353,7 @@ export default function BookCollectionPage() {
     setConfirmedBooking(null);
     setSelectedTests([]);
     setForm(INITIAL_FORM);
+    clearPrescription();
     setErrors({});
   };
 
@@ -472,82 +524,97 @@ export default function BookCollectionPage() {
                         </FieldWrap>
                       </div>
 
-                      {/* Refer Doctor (From Master Catalog) */}
-                      <div className="sm:col-span-6 min-w-0">
-                        <FieldWrap label="Refer Doctor" required icon={Stethoscope} error={errors.referedDr}>
-                          <select
-                            value={form.referedDr}
-                            onChange={(e) => handleChange('referedDr', e.target.value)}
-                            className={`${inputBase} pl-9 pr-3 cursor-pointer ${errors.referedDr ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
-                          >
-                            <option value="">Select Refer Doctor</option>
-                            {doctors.map((d) => (
-                              <option key={d._id || d.name} value={d.name}>
-                                {d.name}{d.qualification ? ` — ${d.qualification}` : ''}
-                              </option>
-                            ))}
-                            <option value="__OTHER__">Other Doctor (Type Name)</option>
-                          </select>
-                        </FieldWrap>
-                      </div>
-
-                      {/* Doctor For Commission (Auto-synced identically with Refer Doctor) */}
-                      <div className="sm:col-span-6 min-w-0">
+                      {/* Refer Doctor (Live Searchable API Dropdown) */}
+                      <div className="sm:col-span-12 min-w-0" ref={doctorComboRef}>
                         <FieldWrap
-                          label="Doctor For Commission"
-                          icon={UserCheck}
-                          hint="Auto-synced identically with Refer Doctor"
+                          label="Refer Doctor"
+                          required
+                          icon={Stethoscope}
+                          error={errors.referedDr}
+                          hint="Type doctor name to search from master list, or select from dropdown"
                         >
-                          <input
-                            type="text"
-                            readOnly
-                            placeholder="Matches Refer Doctor"
-                            value={form.doctorForCommission}
-                            className={`${inputBase} pl-9 pr-3 bg-slate-50 text-slate-700 border-slate-200 cursor-not-allowed`}
-                          />
-                        </FieldWrap>
-                      </div>
-
-                      {form.referedDr === '__OTHER__' && (
-                        <div className="sm:col-span-12 min-w-0">
-                          <FieldWrap label="Custom Refer Doctor Name" required icon={Stethoscope}>
+                          <div className="relative">
                             <input
                               type="text"
-                              placeholder="Enter referring doctor's full name"
-                              value={form.customReferedDr}
-                              onChange={(e) => handleChange('customReferedDr', e.target.value)}
-                              className={`${inputBase} pl-9 pr-3 border-slate-200`}
+                              autoComplete="off"
+                              placeholder="Type doctor name or select (e.g. Dr. Mahapatra, Self Referral...)"
+                              value={form.referedDr}
+                              onFocus={() => setDoctorDropdownOpen(true)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') setDoctorDropdownOpen(false);
+                              }}
+                              onChange={(e) => handleReferDoctorInput(e.target.value)}
+                              className={`${inputBase} pl-9 pr-16 ${errors.referedDr ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}
                             />
-                          </FieldWrap>
-                        </div>
-                      )}
+                            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                              {form.referedDr && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleReferDoctorInput('')}
+                                  className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  aria-label="Clear Refer Doctor"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setDoctorDropdownOpen((open) => !open)}
+                                className="p-1 text-slate-400 hover:text-[#07478f] cursor-pointer"
+                                aria-label="Toggle Doctor Dropdown"
+                              >
+                                <ChevronDown className={`w-4 h-4 transition-transform ${doctorDropdownOpen ? 'rotate-180' : ''}`} />
+                              </button>
+                            </div>
 
-                      {/* Referring Agent */}
-                      <div className="sm:col-span-6 min-w-0">
-                        <FieldWrap label="Referring Agent" icon={User} hint="Optional (if referred by an agent)">
-                          <input
-                            type="text"
-                            placeholder="Agent name or ID (optional)"
-                            value={form.referringAgent}
-                            onChange={(e) => handleChange('referringAgent', e.target.value)}
-                            className={`${inputBase} pl-9 pr-3 border-slate-200`}
-                          />
-                        </FieldWrap>
-                      </div>
-
-                      {/* Collection Center */}
-                      <div className="sm:col-span-6 min-w-0">
-                        <FieldWrap label="Collection Center" icon={Building2}>
-                          <select
-                            value={form.collectionCenter}
-                            onChange={(e) => handleChange('collectionCenter', e.target.value)}
-                            className={`${inputBase} pl-9 pr-3 cursor-pointer border-slate-200`}
-                          >
-                            <option value="">Select Collection Center</option>
-                            {COLLECTION_CENTERS.map((c) => (
-                              <option key={c} value={c}>{c}</option>
-                            ))}
-                          </select>
+                            {doctorDropdownOpen && (
+                              <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100">
+                                {filteredDoctors.length > 0 ? (
+                                  filteredDoctors.map((d) => {
+                                    const isSelected =
+                                      form.referedDr.trim().toLowerCase() === (d.name || '').toLowerCase();
+                                    return (
+                                      <button
+                                        key={d._id || d.name}
+                                        type="button"
+                                        onClick={() => selectReferDoctor(d)}
+                                        className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                          isSelected ? 'bg-sky-50 text-[#07478f]' : 'hover:bg-slate-50 text-slate-800'
+                                        }`}
+                                      >
+                                        <div className="min-w-0">
+                                          <p className="text-sm font-bold truncate">{d.name}</p>
+                                          {(d.qualification || d.specialization) && (
+                                            <p className="text-[11px] text-slate-500 truncate">
+                                              {[d.qualification, d.specialization].filter(Boolean).join(' • ')}
+                                            </p>
+                                          )}
+                                        </div>
+                                        {d.lisDocId && (
+                                          <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md shrink-0">
+                                            #{d.lisDocId}
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })
+                                ) : (
+                                  <div className="px-4 py-3 text-xs text-slate-500">
+                                    No matching doctor in catalog.{' '}
+                                    {form.referedDr.trim() && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setDoctorDropdownOpen(false)}
+                                        className="font-bold text-[#07478f] hover:underline cursor-pointer"
+                                      >
+                                        Use "{form.referedDr.trim()}"
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </FieldWrap>
                       </div>
 
@@ -698,6 +765,74 @@ export default function BookCollectionPage() {
                         className={`${inputBase} pl-9 pr-3 border-slate-200`}
                       />
                     </FieldWrap>
+
+                    {/* Upload Prescription (Optional) */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                        Upload Doctor Prescription <span className="text-slate-400 font-normal">(Optional • JPG, PNG, WEBP or PDF)</span>
+                      </label>
+                      {!prescriptionUrl ? (
+                        <label
+                          className={`flex items-center justify-center gap-3 w-full border-2 border-dashed rounded-2xl p-4 text-xs transition-all cursor-pointer ${
+                            uploadingPrescription
+                              ? 'border-sky-300 bg-sky-50/70 text-[#07478f]'
+                              : 'border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 text-slate-600'
+                          }`}
+                        >
+                          <input
+                            type="file"
+                            accept="image/*,.pdf"
+                            onChange={handlePrescriptionChange}
+                            disabled={uploadingPrescription}
+                            className="hidden"
+                          />
+                          {uploadingPrescription ? (
+                            <>
+                              <Loader2 className="w-5 h-5 animate-spin text-[#07478f]" />
+                              <span className="font-semibold">Uploading {prescriptionFileName}...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-5 h-5 text-[#07478f]" />
+                              <span>
+                                <strong className="text-[#07478f]">Click to upload prescription</strong> (Max 10 MB)
+                              </span>
+                            </>
+                          )}
+                        </label>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {prescriptionExtension === 'PDF' ? (
+                              <div className="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                                <FileText className="w-5 h-5" />
+                              </div>
+                            ) : (
+                              <img
+                                src={prescriptionUrl}
+                                alt="Uploaded prescription preview"
+                                className="w-11 h-11 rounded-xl object-cover border border-emerald-200 shrink-0 bg-white"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-800 truncate">
+                                {prescriptionFileName || 'Prescription Uploaded'}
+                              </p>
+                              <p className="text-[11px] text-emerald-700 font-semibold">
+                                Attached ({prescriptionExtension || 'FILE'})
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={clearPrescription}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-100 cursor-pointer shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" /> Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </section>
 
                   {/* STEP 03: Live LIS Test Selection (At the Bottom After Name & Address) */}
@@ -788,12 +923,6 @@ export default function BookCollectionPage() {
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-slate-500 shrink-0">Commission Dr:</span>
-                        <span className="font-semibold text-slate-800 truncate">
-                          {form.doctorForCommission.trim() || 'Not selected'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between gap-2">
                         <span className="text-slate-500 shrink-0">Time Slot:</span>
                         <span className="font-semibold text-slate-800 truncate">
                           {form.timeSlot || 'Not selected'}
@@ -809,7 +938,7 @@ export default function BookCollectionPage() {
 
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || uploadingPrescription}
                       className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#d91d24] to-red-600 hover:from-red-600 hover:to-red-700 disabled:opacity-60 text-white font-black py-3.5 px-5 rounded-2xl text-sm shadow-lg shadow-red-600/25 transition-all cursor-pointer"
                     >
                       {submitting ? (

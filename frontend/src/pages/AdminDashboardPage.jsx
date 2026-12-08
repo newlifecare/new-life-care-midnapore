@@ -31,6 +31,7 @@ import {
   ChevronDown,
   QrCode,
   Copy,
+  FileText,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PageTransition from '../components/PageTransition'
@@ -1073,6 +1074,18 @@ export default function AdminDashboardPage() {
                                     <strong className="not-italic text-slate-700">Notes:</strong> {b.notes}
                                   </p>
                                 )}
+                                {b.prescriptionUrl && (
+                                  <div className="pt-1 flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedBookingBarcode(b)}
+                                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
+                                    >
+                                      <FileText className="w-3.5 h-3.5" />
+                                      View Prescription ({b.prescriptionExtension || 'FILE'})
+                                    </button>
+                                  </div>
+                                )}
                                 {structuredTests ? (
                                   <div className="pt-1 flex flex-wrap gap-1">
                                     {structuredTests.map((t, idx) => (
@@ -1844,6 +1857,53 @@ export default function AdminDashboardPage() {
                   </div>
                 )}
               </div>
+
+              {/* Uploaded Prescription */}
+              {selectedBookingBarcode.prescriptionUrl && (() => {
+                const rxUrl = selectedBookingBarcode.prescriptionUrl;
+                const rxExt = String(selectedBookingBarcode.prescriptionExtension || '').toUpperCase();
+                const isPdf = rxExt === 'PDF' || rxUrl.toLowerCase().includes('.pdf') || rxUrl.startsWith('data:application/pdf');
+                return (
+                  <div className="border border-emerald-200 bg-emerald-50/50 rounded-2xl p-4 mb-4">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                        <FileText className="w-4 h-4" />
+                        Uploaded Prescription ({rxExt || (isPdf ? 'PDF' : 'IMAGE')})
+                      </span>
+                      <a
+                        href={rxUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={isPdf ? `prescription-${selectedBookingBarcode.bookingId || 'file'}.pdf` : undefined}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#07478f] hover:underline"
+                      >
+                        Open Full {isPdf ? 'PDF' : 'Image'} <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                    {isPdf ? (
+                      <div className="bg-white border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-3 text-xs text-slate-700">
+                        <span className="font-semibold">PDF Prescription Attached</span>
+                        <a
+                          href={rxUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-lg bg-[#07478f] text-white font-bold hover:bg-blue-900 transition-colors"
+                        >
+                          View PDF
+                        </a>
+                      </div>
+                    ) : (
+                      <a href={rxUrl} target="_blank" rel="noopener noreferrer" className="block">
+                        <img
+                          src={rxUrl}
+                          alt="Patient Prescription"
+                          className="w-full max-h-56 object-contain rounded-xl border border-emerald-200 bg-white p-1"
+                        />
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Tests & Price Breakdown */}
               {(Array.isArray(selectedBookingBarcode.tests) && selectedBookingBarcode.tests.length > 0) ||

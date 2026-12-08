@@ -48,6 +48,15 @@ export const createBooking = async (data) => {
   return res.data;
 };
 
+export const uploadPrescription = async (file) => {
+  const formData = new FormData();
+  formData.append('prescription', file);
+  const res = await api.post('/bookings/prescription', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data;
+};
+
 export const getBookingById = async (id) => {
   const res = await api.get(`/bookings/${id}`);
   return res.data;
