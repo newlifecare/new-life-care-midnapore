@@ -525,7 +525,7 @@ export default function BookCollectionPage() {
                       </div>
 
                       {/* Refer Doctor (Live Searchable API Dropdown) */}
-                      <div className="sm:col-span-12 min-w-0" ref={doctorComboRef}>
+                      <div className="sm:col-span-12 md:col-span-5 min-w-0" ref={doctorComboRef}>
                         <FieldWrap
                           label="Refer Doctor"
                           required
@@ -619,7 +619,7 @@ export default function BookCollectionPage() {
                       </div>
 
                       {/* Alternate Mobile */}
-                      <div className="sm:col-span-6 min-w-0">
+                      <div className="sm:col-span-6 md:col-span-3 min-w-0">
                         <FieldWrap label="Alternate Mobile" icon={Phone} error={errors.mobile2}>
                           <input
                             type="tel"
@@ -633,7 +633,7 @@ export default function BookCollectionPage() {
                       </div>
 
                       {/* Email */}
-                      <div className="sm:col-span-6 min-w-0">
+                      <div className="sm:col-span-6 md:col-span-4 min-w-0">
                         <FieldWrap label="Email (For Reports)" icon={Mail} error={errors.email}>
                           <input
                             type="email"
@@ -926,6 +926,12 @@ export default function BookCollectionPage() {
                         <span className="text-slate-500 shrink-0">Time Slot:</span>
                         <span className="font-semibold text-slate-800 truncate">
                           {form.timeSlot || 'Not selected'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">Prescription:</span>
+                        <span className={`font-semibold truncate ${prescriptionUrl ? 'text-emerald-700' : 'text-slate-400'}`}>
+                          {prescriptionUrl ? `Attached (${prescriptionExtension || 'FILE'})` : 'Optional'}
                         </span>
                       </div>
                     </div>

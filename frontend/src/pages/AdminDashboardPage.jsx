@@ -76,8 +76,10 @@ export default function AdminDashboardPage() {
   const [testCategoryFilter, setTestCategoryFilter] = useState('ALL')
   const [testSearchTerm, setTestSearchTerm] = useState('')
   const [bookingSearchTerm, setBookingSearchTerm] = useState('')
+  const [bookingFilter, setBookingFilter] = useState('all')
   const [loadingData, setLoadingData] = useState(false)
   const [selectedBookingBarcode, setSelectedBookingBarcode] = useState(null)
+  const [previewPrescription, setPreviewPrescription] = useState(null)
 
   // Modals & form state
   const [doctorModalOpen, setDoctorModalOpen] = useState(false)
@@ -896,241 +898,333 @@ export default function AdminDashboardPage() {
               return 'Consultation'
             }
 
+            const isPdfRx = (b) => {
+              const rxUrl = String(b.prescriptionUrl || '')
+              const rxExt = String(b.prescriptionExtension || '').toUpperCase()
+              return rxExt === 'PDF' || rxUrl.toLowerCase().includes('.pdf') || rxUrl.startsWith('data:application/pdf')
+            }
+
+            const withRxCount = bookings.filter((b) => Boolean(b.prescriptionUrl)).length
+            const homeCount = bookings.filter((b) => b.type !== 'consultation' && b.collectionType !== 'Inside').length
+            const insideCount = bookings.filter((b) => b.type !== 'consultation' && b.collectionType === 'Inside').length
+
             const q = bookingSearchTerm.trim().toLowerCase()
             const filteredBookings = bookings.filter((b) => {
+              if (bookingFilter === 'prescription' && !b.prescriptionUrl) return false
+              if (bookingFilter === 'home' && (b.type === 'consultation' || b.collectionType === 'Inside')) return false
+              if (bookingFilter === 'inside' && (b.type === 'consultation' || b.collectionType !== 'Inside')) return false
               if (!q) return true
-              const hay = `${b.bookingId || ''} ${b.lisReferenceId || ''} ${b.patientName || ''} ${b.phone || ''} ${b.referedDr || ''}`.toLowerCase()
+              const hay = `${b.bookingId || ''} ${b.lisReferenceId || ''} ${b.patientName || ''} ${b.phone || ''} ${b.referedDr || ''} ${b.address || ''}`.toLowerCase()
               return hay.includes(q)
             })
 
+            const filterTabs = [
+              { id: 'all', label: `All Bookings (${bookings.length})` },
+              { id: 'prescription', label: `With Prescription (${withRxCount})` },
+              { id: 'home', label: `Home Collection (${homeCount})` },
+              { id: 'inside', label: `Walk-In Inside (${insideCount})` },
+            ]
+
             return (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-sm text-slate-500">
-                  Complete patient bookings, referral details, requested tests, and pricing breakdown.
-                </p>
-                <div className="relative w-full sm:w-80">
+            <div className="space-y-5">
+              {/* Filter & Search Bar */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {filterTabs.map((tab) => {
+                    const active = bookingFilter === tab.id
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setBookingFilter(tab.id)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#07478f] text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="relative w-full lg:w-80">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="Search Booking ID, patient, or phone..."
+                    placeholder="Search Booking ID, patient, phone, doctor..."
                     value={bookingSearchTerm}
                     onChange={(e) => setBookingSearchTerm(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                   />
                 </div>
               </div>
 
-              <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
-                      <tr>
-                        <th className="px-5 py-4">Booking / Barcode ID</th>
-                        <th className="px-5 py-4">Patient Details</th>
-                        <th className="px-5 py-4">Collection & Schedule</th>
-                        <th className="px-5 py-4">Referral, Address & Tests</th>
-                        <th className="px-5 py-4 text-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredBookings.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="px-6 py-10 text-center text-slate-400">
-                            {bookings.length === 0
-                              ? 'No patient bookings registered yet.'
-                              : 'No bookings match your search.'}
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredBookings.map((b) => {
-                          const publicCode = b.bookingId || b._id
-                          const totalLabel = getBookingTotalLabel(b)
-                          const structuredTests = Array.isArray(b.tests) && b.tests.length > 0 ? b.tests : null
+              {/* Bookings Card List */}
+              {filteredBookings.length === 0 ? (
+                <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center text-slate-400 text-sm shadow-2xs">
+                  {bookings.length === 0
+                    ? 'No patient bookings registered yet.'
+                    : 'No bookings match your current filter or search.'}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredBookings.map((b) => {
+                    const publicCode = b.bookingId || b._id
+                    const totalLabel = getBookingTotalLabel(b)
+                    const structuredTests = Array.isArray(b.tests) && b.tests.length > 0 ? b.tests : null
+                    const hasRx = Boolean(b.prescriptionUrl)
+                    const pdfRx = hasRx && isPdfRx(b)
 
-                          return (
-                            <tr key={b._id} className="hover:bg-slate-50/60 align-top">
-                              {/* 1. Booking / Barcode ID */}
-                              <td className="px-5 py-4">
-                                <div className="flex flex-col items-start gap-1.5">
-                                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#07478f] bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg">
-                                    {publicCode}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        navigator.clipboard?.writeText(publicCode)
-                                        toast.success(`Copied ${publicCode}`)
-                                      }}
-                                      title="Copy Booking ID"
-                                      className="text-sky-500 hover:text-sky-700 cursor-pointer"
-                                    >
-                                      <Copy className="w-3 h-3" />
-                                    </button>
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedBookingBarcode(b)}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:text-[#07478f] underline cursor-pointer"
-                                  >
-                                    <QrCode className="w-3.5 h-3.5" /> Details & Barcode
-                                  </button>
-                                  {b.lisReferenceId && (
-                                    <span className="text-[10px] font-mono text-slate-400">
-                                      LIS: {b.lisReferenceId}
-                                    </span>
-                                  )}
-                                  {b.createdAt && (
-                                    <span className="text-[10px] text-slate-400">
-                                      Booked: {new Date(b.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
+                    return (
+                      <article
+                        key={b._id}
+                        className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-shadow overflow-hidden"
+                      >
+                        {/* Top Header Strip */}
+                        <div className="bg-slate-50/90 border-b border-slate-200/70 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-[#07478f] bg-white border border-sky-200 px-3 py-1 rounded-lg shadow-2xs">
+                              {publicCode}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(publicCode)
+                                  toast.success(`Copied ${publicCode}`)
+                                }}
+                                title="Copy Booking ID"
+                                className="text-sky-500 hover:text-sky-700 cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </span>
 
-                              {/* 2. Patient Details */}
-                              <td className="px-5 py-4 space-y-1">
-                                <p className="font-bold text-slate-800">
-                                  {b.title ? `${b.title} ` : ''}{b.patientName}
+                            <span
+                              className={`inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                                b.type === 'consultation'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : b.collectionType === 'Inside'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-purple-100 text-purple-700'
+                              }`}
+                            >
+                              {b.type === 'consultation'
+                                ? 'Consultation'
+                                : b.collectionType === 'Inside'
+                                ? 'Walk-In (Inside)'
+                                : 'Home Collection'}
+                            </span>
+
+                            {b.preferredTimeSlot && (
+                              <span className="inline-flex items-center text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 px-2.5 py-1 rounded-full">
+                                {b.preferredTimeSlot}
+                              </span>
+                            )}
+
+                            {hasRx && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
+                                <FileText className="w-3 h-3" /> Rx Attached
+                              </span>
+                            )}
+
+                            {b.createdAt && (
+                              <span className="text-[11px] text-slate-400 font-medium">
+                                {new Date(b.createdAt).toLocaleString('en-IN', {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                })}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`inline-block font-black text-sm px-3.5 py-1 rounded-xl border ${
+                                Number(b.totalAmount) > 0
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-sky-50 text-[#07478f] border-sky-200'
+                              }`}
+                            >
+                              {totalLabel}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBookingBarcode(b)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#07478f] hover:bg-blue-900 text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
+                            >
+                              <QrCode className="w-3.5 h-3.5" /> Details & Barcode
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Card Body: 3 Clean Zones */}
+                        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                          {/* Zone 1: Patient, Referral & Address */}
+                          <div className="lg:col-span-4 space-y-2 text-xs">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                              Patient & Referral
+                            </p>
+                            <div>
+                              <p className="text-base font-extrabold text-slate-900 leading-snug">
+                                {b.title ? `${b.title} ` : ''}{b.patientName}
+                              </p>
+                              <p className="text-slate-600 font-medium mt-0.5">
+                                {b.age !== undefined && b.age !== null ? `${b.age} ${b.ageUnit || 'Years'}` : ''}
+                                {b.age !== undefined && b.age !== null && b.gender ? ' • ' : ''}
+                                {b.gender || ''}
+                                {' • '}
+                                <a href={`tel:${b.phone}`} className="font-bold text-[#07478f] hover:underline">
+                                  {b.phone}
+                                </a>
+                              </p>
+                              {b.email && <p className="text-[11px] text-slate-400 mt-0.5">{b.email}</p>}
+                            </div>
+
+                            <div className="pt-1 space-y-1 text-slate-600">
+                              {(b.doctorName || b.referedDr) && (
+                                <p>
+                                  <strong className="text-slate-800">Refer Dr:</strong>{' '}
+                                  {b.doctorName || b.referedDr}
+                                  {b.referedDrId ? ` (#${b.referedDrId})` : ''}
                                 </p>
-                                {(b.age !== undefined && b.age !== null || b.gender) && (
-                                  <p className="text-xs text-slate-600">
-                                    {b.age !== undefined && b.age !== null ? `${b.age} ${b.ageUnit || 'Years'}` : ''}
-                                    {b.age !== undefined && b.age !== null && b.gender ? ' • ' : ''}
-                                    {b.gender || ''}
-                                  </p>
-                                )}
-                                <p className="text-xs">
-                                  <a href={`tel:${b.phone}`} className="font-semibold text-sky-600 hover:underline">
-                                    {b.phone}
-                                  </a>
+                              )}
+                              {b.address && (
+                                <p className="leading-relaxed">
+                                  <strong className="text-slate-800">Address:</strong> {b.address}
                                 </p>
-                                {b.email && (
-                                  <p className="text-[11px] text-slate-400 truncate max-w-[180px]">{b.email}</p>
-                                )}
-                              </td>
+                              )}
+                              {b.notes && (
+                                <p className="text-slate-500 italic">
+                                  <strong className="not-italic text-slate-800">Notes:</strong> {b.notes}
+                                </p>
+                              )}
+                              {b.lisReferenceId && (
+                                <p className="text-[10px] font-mono text-slate-400">
+                                  LIS Ref: {b.lisReferenceId}
+                                </p>
+                              )}
+                            </div>
+                          </div>
 
-                              {/* 3. Collection & Schedule */}
-                              <td className="px-5 py-4 text-xs text-slate-600 space-y-1.5">
-                                <span
-                                  className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                                    b.type === 'consultation'
-                                      ? 'bg-blue-100 text-blue-700'
-                                      : b.collectionType === 'Inside'
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-purple-100 text-purple-700'
-                                  }`}
-                                >
-                                  {b.type === 'consultation'
-                                    ? 'Consultation'
-                                    : b.collectionType === 'Inside'
-                                    ? 'Walk-In (Inside)'
-                                    : 'Home Collection'}
-                                </span>
-                                {b.type === 'consultation' && b.preferredDate && (
-                                  <p className="font-semibold text-slate-800">
-                                    {new Date(b.preferredDate).toLocaleDateString('en-IN')}
-                                  </p>
-                                )}
-                                {b.preferredTimeSlot && (
-                                  <p className="text-slate-600 font-medium">{b.preferredTimeSlot}</p>
-                                )}
-                                {b.collectionCenter && (
-                                  <p className="text-[11px] text-slate-400">{b.collectionCenter}</p>
-                                )}
-                              </td>
-
-                              {/* 4. Referral, Address & Tests */}
-                              <td className="px-5 py-4 text-xs text-slate-600 max-w-sm space-y-1">
-                                {(b.doctorName || b.referedDr) && (
-                                  <p>
-                                    <strong className="text-slate-700">Refer Dr:</strong>{' '}
-                                    {b.doctorName || b.referedDr}
-                                    {b.referedDrId ? ` (ID: ${b.referedDrId})` : ''}
-                                  </p>
-                                )}
-                                {b.doctorForCommission && (
-                                  <p>
-                                    <strong className="text-slate-700">Commission Dr:</strong>{' '}
-                                    {b.doctorForCommission}
-                                  </p>
-                                )}
-                                {b.referringAgent && (
-                                  <p>
-                                    <strong className="text-slate-700">Agent:</strong> {b.referringAgent}
-                                  </p>
-                                )}
-                                {b.department && (
-                                  <p>
-                                    <strong className="text-slate-700">Dept:</strong> {b.department}
-                                  </p>
-                                )}
-                                {b.address && (
-                                  <p>
-                                    <strong className="text-slate-700">Address:</strong> {b.address}
-                                  </p>
-                                )}
-                                {b.notes && (
-                                  <p className="text-slate-500 italic">
-                                    <strong className="not-italic text-slate-700">Notes:</strong> {b.notes}
-                                  </p>
-                                )}
-                                {b.prescriptionUrl && (
-                                  <div className="pt-1 flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedBookingBarcode(b)}
-                                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
-                                    >
-                                      <FileText className="w-3.5 h-3.5" />
-                                      View Prescription ({b.prescriptionExtension || 'FILE'})
-                                    </button>
-                                  </div>
-                                )}
-                                {structuredTests ? (
-                                  <div className="pt-1 flex flex-wrap gap-1">
-                                    {structuredTests.map((t, idx) => (
-                                      <span
-                                        key={idx}
-                                        className="inline-flex items-center gap-1 text-[11px] bg-slate-100 border border-slate-200 text-slate-700 px-2 py-0.5 rounded-md"
-                                      >
-                                        <span className="font-semibold">{t.name}</span>
-                                        <span className="text-[#07478f] font-bold">
-                                          ({Number(t.price) > 0 ? `₹${t.price}` : 'Enquiry'})
+                          {/* Zone 2: Booked Tests & Prices */}
+                          <div className="lg:col-span-5 space-y-2 text-xs">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                              Investigations ({structuredTests ? structuredTests.length : (b.testsRequested?.length || 0)})
+                            </p>
+                            {structuredTests ? (
+                              <div className="bg-slate-50/80 border border-slate-200/70 rounded-xl divide-y divide-slate-100 max-h-44 overflow-y-auto">
+                                {structuredTests.map((t, idx) => (
+                                  <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-slate-800 truncate">{t.name}</p>
+                                      {(t.id || t.type) && (
+                                        <span className="text-[10px] font-mono text-slate-400">
+                                          {[t.id, t.type].filter(Boolean).join(' • ')}
                                         </span>
-                                      </span>
-                                    ))}
+                                      )}
+                                    </div>
+                                    <span className={`font-bold shrink-0 ${Number(t.price) > 0 ? 'text-[#07478f]' : 'text-rose-600'}`}>
+                                      {Number(t.price) > 0 ? `₹${t.price}` : 'Enquiry'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : Array.isArray(b.testsRequested) && b.testsRequested.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {b.testsRequested.map((name, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="bg-slate-100 border border-slate-200 text-slate-700 font-semibold px-2.5 py-1 rounded-lg"
+                                  >
+                                    {name}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-slate-400 italic">No tests listed</p>
+                            )}
+                          </div>
+
+                          {/* Zone 3: Direct Prescription Viewer */}
+                          <div className="lg:col-span-3 space-y-2 text-xs">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                              Doctor Prescription
+                            </p>
+                            {hasRx ? (
+                              <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-2.5 space-y-2">
+                                {pdfRx ? (
+                                  <div className="bg-white border border-emerald-200 rounded-lg p-3 flex flex-col items-center text-center gap-2">
+                                    <FileText className="w-7 h-7 text-rose-600" />
+                                    <span className="text-[11px] font-bold text-slate-700">
+                                      PDF Prescription
+                                    </span>
                                   </div>
                                 ) : (
-                                  Array.isArray(b.testsRequested) &&
-                                  b.testsRequested.length > 0 && (
-                                    <p className="text-slate-600 pt-1">
-                                      <strong className="text-slate-700">Tests:</strong>{' '}
-                                      {b.testsRequested.join(', ')}
-                                    </p>
-                                  )
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewPrescription({
+                                        url: b.prescriptionUrl,
+                                        ext: b.prescriptionExtension || 'IMAGE',
+                                        patientName: b.patientName,
+                                        bookingId: publicCode,
+                                      })
+                                    }
+                                    className="block w-full overflow-hidden rounded-lg border border-emerald-200 bg-white group cursor-pointer relative"
+                                    title="Click to enlarge prescription"
+                                  >
+                                    <img
+                                      src={b.prescriptionUrl}
+                                      alt={`Prescription for ${b.patientName}`}
+                                      className="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-200"
+                                    />
+                                    <span className="absolute bottom-1.5 right-1.5 bg-slate-900/75 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
+                                      Zoom
+                                    </span>
+                                  </button>
                                 )}
-                              </td>
-
-                              {/* 5. Total Price */}
-                              <td className="px-5 py-4 text-right whitespace-nowrap">
-                                <span
-                                  className={`inline-block font-black text-sm px-3 py-1 rounded-xl border ${
-                                    Number(b.totalAmount) > 0
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-sky-50 text-[#07478f] border-sky-200'
-                                  }`}
-                                >
-                                  {totalLabel}
-                                </span>
-                              </td>
-                            </tr>
-                          )
-                        })
-                      )}
-                    </tbody>
-                  </table>
+                                <div className="flex items-center justify-between gap-2">
+                                  {!pdfRx ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPreviewPrescription({
+                                          url: b.prescriptionUrl,
+                                          ext: b.prescriptionExtension || 'IMAGE',
+                                          patientName: b.patientName,
+                                          bookingId: publicCode,
+                                        })
+                                      }
+                                      className="flex-1 text-center text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white py-1.5 rounded-lg cursor-pointer transition-colors"
+                                    >
+                                      View Fullscreen
+                                    </button>
+                                  ) : null}
+                                  <a
+                                    href={b.prescriptionUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    download={pdfRx ? `prescription-${publicCode}.pdf` : undefined}
+                                    className={`${pdfRx ? 'w-full' : 'shrink-0 px-2.5'} inline-flex items-center justify-center gap-1 text-[11px] font-bold bg-white hover:bg-slate-50 text-[#07478f] border border-emerald-200 py-1.5 rounded-lg transition-colors`}
+                                  >
+                                    {pdfRx ? 'Open / Download PDF' : 'New Tab'}
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="border border-dashed border-slate-200 rounded-xl p-4 text-center text-[11px] text-slate-400">
+                                No prescription attached
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
                 </div>
-              </div>
+              )}
             </div>
             )
           })()}
@@ -1820,30 +1914,12 @@ export default function AdminDashboardPage() {
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block">Collection Center</span>
-                  <strong className="text-slate-800">
-                    {selectedBookingBarcode.collectionCenter || 'Main Diagnostic Lab (Central)'}
-                  </strong>
-                </div>
-                <div>
                   <span className="text-slate-400 block">Refer Doctor</span>
                   <strong className="text-slate-800">
                     {selectedBookingBarcode.doctorName || selectedBookingBarcode.referedDr || 'Self'}
-                    {selectedBookingBarcode.referedDrId ? ` (ID: ${selectedBookingBarcode.referedDrId})` : ''}
+                    {selectedBookingBarcode.referedDrId ? ` (#${selectedBookingBarcode.referedDrId})` : ''}
                   </strong>
                 </div>
-                <div>
-                  <span className="text-slate-400 block">Doctor For Commission</span>
-                  <strong className="text-slate-800">
-                    {selectedBookingBarcode.doctorForCommission || selectedBookingBarcode.referedDr || 'Self'}
-                  </strong>
-                </div>
-                {selectedBookingBarcode.referringAgent && (
-                  <div>
-                    <span className="text-slate-400 block">Referring Agent</span>
-                    <strong className="text-slate-800">{selectedBookingBarcode.referringAgent}</strong>
-                  </div>
-                )}
                 {selectedBookingBarcode.address && (
                   <div className="sm:col-span-2">
                     <span className="text-slate-400 block">Address</span>
@@ -1936,6 +2012,52 @@ export default function AdminDashboardPage() {
                 </div>
               ) : null}
             </motion.div>
+          </div>
+        )}
+        {previewPrescription && (
+          <div
+            onClick={() => setPreviewPrescription(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl p-4 sm:p-6 max-w-3xl w-full shadow-2xl border border-slate-200 relative"
+            >
+              <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
+                <div>
+                  <p className="text-xs font-mono font-bold text-[#07478f]">
+                    {previewPrescription.bookingId}
+                  </p>
+                  <h4 className="text-base font-extrabold text-slate-900">
+                    Prescription — {previewPrescription.patientName}
+                  </h4>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={previewPrescription.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#07478f] text-xs font-bold transition-colors"
+                  >
+                    Open in New Tab <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewPrescription(null)}
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+              <div className="bg-slate-50 rounded-2xl p-2 flex items-center justify-center max-h-[75vh] overflow-auto">
+                <img
+                  src={previewPrescription.url}
+                  alt={`Prescription for ${previewPrescription.patientName}`}
+                  className="max-h-[70vh] w-auto object-contain rounded-xl"
+                />
+              </div>
+            </div>
           </div>
         )}
       </AnimatePresence>
