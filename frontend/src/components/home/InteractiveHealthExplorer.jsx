@@ -281,10 +281,10 @@ export default function InteractiveHealthExplorer() {
                     <span>NABL Approved Methodology & Digital Barcoded Vials</span>
                   </div>
                   <Link
-                    to="/book-consultation"
+                    to="/book-collection"
                     className="text-rose-600 hover:text-rose-700 font-bold inline-flex items-center gap-1"
                   >
-                    <span>Consult Visiting Doctor</span>
+                    <span>Book Home Collection</span>
                     <ArrowRight size={13} />
                   </Link>
                 </div>

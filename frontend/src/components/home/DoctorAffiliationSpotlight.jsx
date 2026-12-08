@@ -161,10 +161,10 @@ export default function DoctorAffiliationSpotlight() {
                     )}
 
                     <Link
-                      to={`/book-consultation?doctor=${encodeURIComponent(doc.name)}`}
+                      to={`/book-collection?doctor=${encodeURIComponent(doc.name)}`}
                       className="font-bold text-rose-600 hover:text-rose-700 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1 shrink-0"
                     >
-                      <span>Book Consultation</span>
+                      <span>Book Home Collection</span>
                       <ArrowRight size={13} />
                     </Link>
                   </div>

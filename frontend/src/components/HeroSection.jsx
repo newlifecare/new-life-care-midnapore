@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  CalendarDays,
   ArrowRight,
   Activity,
   Stethoscope,
@@ -322,20 +321,12 @@ export default function HeroSection() {
                 className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 mb-5"
               >
                 <Link
-                  to="/book-consultation"
+                  to="/book-collection"
                   className="group inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#d91d24] via-red-600 to-[#b91c1c] hover:from-red-500 hover:to-red-700 text-white font-black text-sm sm:text-base px-6 py-3.5 rounded-2xl shadow-xl shadow-red-600/25 hover:shadow-red-600/40 transition-all hover:scale-[1.02] active:scale-[0.98]"
                 >
-                  <CalendarDays size={18} />
-                  <span>Book Doctor Appointment</span>
-                  <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-                </Link>
-
-                <Link
-                  to="/book-collection"
-                  className="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-800 font-bold text-sm sm:text-base px-5 py-3.5 rounded-2xl shadow-2xs hover:border-slate-300 transition-all"
-                >
-                  <Activity size={18} className="text-[#d91d24]" />
+                  <Activity size={18} />
                   <span>24/7 Home Sample Collection</span>
+                  <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                 </Link>
               </motion.div>
 

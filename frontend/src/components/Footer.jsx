@@ -7,7 +7,6 @@ const quickLinks = [
   { label: 'Our Doctors', to: '/doctors' },
   { label: 'Diagnostic Services', to: '/diagnostics' },
   { label: 'Hospital Gallery', to: '/gallery' },
-  { label: 'Book Consultation', to: '/book-consultation' },
   { label: 'Home Collection', to: '/book-collection' },
   { label: 'View Reports', to: '/reports' },
   { label: 'Contact Us', to: '/contact' },

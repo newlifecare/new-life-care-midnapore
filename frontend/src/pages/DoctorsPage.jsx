@@ -176,13 +176,13 @@ function DoctorCard({ doctor }) {
         </div>
       )}
 
-      {/* Book Button */}
+      {/* Book Home Collection Button */}
       <Link
-        to={`/book-consultation?doctor=${encodeURIComponent(doctor.name)}&department=${encodeURIComponent(doctor.specialization)}`}
+        to={`/book-collection?doctor=${encodeURIComponent(doctor.name)}`}
         className="mt-auto flex items-center justify-center gap-2 w-full bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors duration-200 shadow-sm"
       >
         <Stethoscope className="w-4 h-4" />
-        Book Appointment
+        Book Home Collection
         <ArrowRight className="w-4 h-4" />
       </Link>
     </motion.article>
@@ -301,10 +301,10 @@ export default function DoctorsPage() {
               and our team will guide you to the best specialist.
             </p>
             <Link
-              to="/book-consultation"
+              to="/book-collection"
               className="inline-flex items-center gap-2 bg-white text-sky-600 font-bold px-8 py-3 rounded-xl hover:bg-sky-50 transition-colors shadow"
             >
-              Book an Appointment <ArrowRight className="w-4 h-4" />
+              Book Home Collection <ArrowRight className="w-4 h-4" />
             </Link>
           </motion.div>
         </section>

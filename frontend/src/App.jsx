@@ -58,7 +58,6 @@ export default function App() {
           <Route path="/doctors" element={<DoctorsPage />} />
           <Route path="/diagnostics" element={<DiagnosticsPage />} />
           <Route path="/gallery" element={<GalleryPage />} />
-          <Route path="/book-consultation" element={<BookCollectionPage />} />
           <Route path="/book-collection" element={<BookCollectionPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/contact" element={<ContactPage />} />

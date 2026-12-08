@@ -98,7 +98,7 @@ export default function Navbar() {
               ))}
             </div>
 
-            {/* Actions: Bell button + Book Appointment CTA + mobile toggle */}
+            {/* Actions: Bell button + mobile toggle */}
             <div className="flex items-center gap-2.5">
               {/* Notice Bell Indicator */}
               <button
@@ -121,13 +121,6 @@ export default function Navbar() {
                   </span>
                 )}
               </button>
-
-              <Link
-                to="/book-consultation"
-                className="hidden sm:inline-flex items-center gap-2 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-sm font-bold px-4 sm:px-5 py-2.5 rounded-xl transition-all duration-200 shadow-md shadow-rose-600/20 hover:shadow-lg hover:shadow-rose-600/30 active:scale-95"
-              >
-                Book Appointment
-              </Link>
 
               <button
                 onClick={() => setMobileOpen(!mobileOpen)}
@@ -192,16 +185,7 @@ export default function Navbar() {
                   </NavLink>
                 ))}
 
-                <div className="pt-2 pb-1">
-                  <Link
-                    to="/book-consultation"
-                    onClick={() => setMobileOpen(false)}
-                    className="block text-center bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold py-3 rounded-xl transition-colors shadow-md shadow-rose-600/20"
-                  >
-                    Book Appointment
-                  </Link>
-                </div>
-                <div className="flex gap-3 pt-1 pb-2">
+                <div className="flex gap-3 pt-2 pb-2">
                   <a
                     href="tel:9733525031"
                     className="flex-1 text-center text-xs font-bold text-rose-600 border border-rose-200 rounded-xl py-2 hover:bg-rose-50 transition-colors"
