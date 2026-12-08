@@ -9,7 +9,6 @@ import HomePage from './pages/HomePage'
 import DoctorsPage from './pages/DoctorsPage'
 import DiagnosticsPage from './pages/DiagnosticsPage'
 import GalleryPage from './pages/GalleryPage'
-import BookConsultationPage from './pages/BookConsultationPage'
 import BookCollectionPage from './pages/BookCollectionPage'
 import ReportsPage from './pages/ReportsPage'
 import ContactPage from './pages/ContactPage'
@@ -59,7 +58,7 @@ export default function App() {
           <Route path="/doctors" element={<DoctorsPage />} />
           <Route path="/diagnostics" element={<DiagnosticsPage />} />
           <Route path="/gallery" element={<GalleryPage />} />
-          <Route path="/book-consultation" element={<BookConsultationPage />} />
+          <Route path="/book-consultation" element={<BookCollectionPage />} />
           <Route path="/book-collection" element={<BookCollectionPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/contact" element={<ContactPage />} />

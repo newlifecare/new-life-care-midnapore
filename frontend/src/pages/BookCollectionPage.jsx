@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'react-hot-toast';
 import {
@@ -86,6 +87,7 @@ const INITIAL_FORM = {
 };
 
 export default function BookCollectionPage() {
+  const [searchParams] = useSearchParams();
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [tests, setTests] = useState([]);
@@ -115,6 +117,48 @@ export default function BookCollectionPage() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    const requestedTestId = searchParams.get('testId');
+    if (requestedTestId && tests.length > 0) {
+      const matchedTest = tests.find(
+        (t) => String(t.testCode || t.id || t._id) === requestedTestId
+      );
+      if (matchedTest) {
+        setSelectedTests((prev) =>
+          prev.some((t) => String(t.testCode || t.id || t._id) === requestedTestId)
+            ? prev
+            : [...prev, matchedTest]
+        );
+      }
+    }
+
+    const requestedDoctor = searchParams.get('doctor');
+    if (requestedDoctor && !testsLoading) {
+      const matchedDoc = doctors.find(
+        (d) => d.name.toLowerCase() === requestedDoctor.trim().toLowerCase()
+      );
+      setForm((prev) => {
+        if (prev.referedDr) return prev;
+        if (matchedDoc) {
+          const docId = matchedDoc.lisDocId || '';
+          return {
+            ...prev,
+            referedDr: matchedDoc.name,
+            referedDrId: docId,
+            doctorForCommission: matchedDoc.name,
+            commissionDoctorId: docId,
+          };
+        }
+        return {
+          ...prev,
+          referedDr: '__OTHER__',
+          customReferedDr: requestedDoctor.trim(),
+          doctorForCommission: requestedDoctor.trim(),
+        };
+      });
+    }
+  }, [searchParams, tests, doctors, testsLoading]);
 
   const totalPrice = selectedTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
   const hasEnquiryItems = selectedTests.some((t) => !(Number(t.price) > 0));
