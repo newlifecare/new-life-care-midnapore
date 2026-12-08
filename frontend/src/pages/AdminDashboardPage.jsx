@@ -1861,161 +1861,233 @@ export default function AdminDashboardPage() {
       {/* Booking Details & Barcode Preview Modal */}
       <AnimatePresence>
         {selectedBookingBarcode && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div
+            key="booking-details-modal"
+            onClick={() => setSelectedBookingBarcode(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3 sm:p-5"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl border border-slate-100 relative my-8"
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
             >
-              <button
-                type="button"
-                onClick={() => setSelectedBookingBarcode(null)}
-                className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="text-center mb-5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-rose-600 block mb-1">
-                  {selectedBookingBarcode.type === 'consultation'
-                    ? 'Doctor Consultation'
-                    : selectedBookingBarcode.collectionType || 'Home Collection'}
-                </span>
-                <h3 className="text-xl font-bold text-slate-900">
-                  {selectedBookingBarcode.title ? `${selectedBookingBarcode.title} ` : ''}
-                  {selectedBookingBarcode.patientName}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {selectedBookingBarcode.age !== undefined && selectedBookingBarcode.age !== null
-                    ? `${selectedBookingBarcode.age} ${selectedBookingBarcode.ageUnit || 'Years'} • `
-                    : ''}
-                  {selectedBookingBarcode.gender || 'Patient'} • {selectedBookingBarcode.phone}
-                  {selectedBookingBarcode.email ? ` • ${selectedBookingBarcode.email}` : ''}
-                </p>
-              </div>
-
-              <div className="flex justify-center mb-5">
-                <BarcodeBadge
-                  value={selectedBookingBarcode.bookingId || selectedBookingBarcode._id}
-                  label="Scan at LIS Reception Desk"
-                />
-              </div>
-
-              {/* Full Metadata Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-xs mb-4">
-                <div>
-                  <span className="text-slate-400 block">Time Slot</span>
-                  <strong className="text-slate-800">
-                    {selectedBookingBarcode.type === 'consultation' && selectedBookingBarcode.preferredDate
-                      ? `${new Date(selectedBookingBarcode.preferredDate).toLocaleDateString('en-IN')} • `
-                      : ''}
-                    {selectedBookingBarcode.preferredTimeSlot || '—'}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">Refer Doctor</span>
-                  <strong className="text-slate-800">
-                    {selectedBookingBarcode.doctorName || selectedBookingBarcode.referedDr || 'Self'}
-                    {selectedBookingBarcode.referedDrId ? ` (#${selectedBookingBarcode.referedDrId})` : ''}
-                  </strong>
-                </div>
-                {selectedBookingBarcode.address && (
-                  <div className="sm:col-span-2">
-                    <span className="text-slate-400 block">Address</span>
-                    <strong className="text-slate-800">{selectedBookingBarcode.address}</strong>
-                  </div>
-                )}
-                {selectedBookingBarcode.notes && (
-                  <div className="sm:col-span-2">
-                    <span className="text-slate-400 block">Notes / Instructions</span>
-                    <strong className="text-slate-800">{selectedBookingBarcode.notes}</strong>
-                  </div>
-                )}
-              </div>
-
-              {/* Uploaded Prescription */}
-              {selectedBookingBarcode.prescriptionUrl && (() => {
-                const rxUrl = selectedBookingBarcode.prescriptionUrl;
-                const rxExt = String(selectedBookingBarcode.prescriptionExtension || '').toUpperCase();
-                const isPdf = rxExt === 'PDF' || rxUrl.toLowerCase().includes('.pdf') || rxUrl.startsWith('data:application/pdf');
-                return (
-                  <div className="border border-emerald-200 bg-emerald-50/50 rounded-2xl p-4 mb-4">
-                    <div className="flex items-center justify-between gap-2 mb-2.5">
-                      <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-                        <FileText className="w-4 h-4" />
-                        Uploaded Prescription ({rxExt || (isPdf ? 'PDF' : 'IMAGE')})
+              {/* Fixed Gradient Header */}
+              <div className="bg-gradient-to-r from-[#07478f] via-sky-800 to-sky-700 text-white px-5 sm:px-7 py-4 sm:py-5 flex items-start justify-between gap-4 shrink-0">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full">
+                      {selectedBookingBarcode.type === 'consultation'
+                        ? 'Doctor Consultation'
+                        : selectedBookingBarcode.collectionType === 'Inside'
+                        ? 'Walk-In (Inside)'
+                        : 'Home Collection'}
+                    </span>
+                    <span className="font-mono text-xs font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 px-2.5 py-0.5 rounded-full">
+                      {selectedBookingBarcode.bookingId || selectedBookingBarcode._id}
+                    </span>
+                    {selectedBookingBarcode.createdAt && (
+                      <span className="text-[11px] text-sky-100">
+                        {new Date(selectedBookingBarcode.createdAt).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
                       </span>
-                      <a
-                        href={rxUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={isPdf ? `prescription-${selectedBookingBarcode.bookingId || 'file'}.pdf` : undefined}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#07478f] hover:underline"
-                      >
-                        Open Full {isPdf ? 'PDF' : 'Image'} <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    </div>
-                    {isPdf ? (
-                      <div className="bg-white border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-3 text-xs text-slate-700">
-                        <span className="font-semibold">PDF Prescription Attached</span>
-                        <a
-                          href={rxUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1.5 rounded-lg bg-[#07478f] text-white font-bold hover:bg-blue-900 transition-colors"
-                        >
-                          View PDF
-                        </a>
-                      </div>
-                    ) : (
-                      <a href={rxUrl} target="_blank" rel="noopener noreferrer" className="block">
-                        <img
-                          src={rxUrl}
-                          alt="Patient Prescription"
-                          className="w-full max-h-56 object-contain rounded-xl border border-emerald-200 bg-white p-1"
-                        />
-                      </a>
                     )}
                   </div>
-                );
-              })()}
+                  <h3 className="text-lg sm:text-xl font-black font-nunito truncate">
+                    {selectedBookingBarcode.title ? `${selectedBookingBarcode.title} ` : ''}
+                    {selectedBookingBarcode.patientName}
+                  </h3>
+                  <p className="text-xs text-sky-100 mt-0.5">
+                    {selectedBookingBarcode.age !== undefined && selectedBookingBarcode.age !== null
+                      ? `${selectedBookingBarcode.age} ${selectedBookingBarcode.ageUnit || 'Years'} • `
+                      : ''}
+                    {selectedBookingBarcode.gender || 'Patient'} •{' '}
+                    <a href={`tel:${selectedBookingBarcode.phone}`} className="font-bold underline hover:text-white">
+                      {selectedBookingBarcode.phone}
+                    </a>
+                    {selectedBookingBarcode.email ? ` • ${selectedBookingBarcode.email}` : ''}
+                  </p>
+                </div>
 
-              {/* Tests & Price Breakdown */}
-              {(Array.isArray(selectedBookingBarcode.tests) && selectedBookingBarcode.tests.length > 0) ||
-              (Array.isArray(selectedBookingBarcode.testsRequested) && selectedBookingBarcode.testsRequested.length > 0) ? (
-                <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
-                  <div className="bg-sky-50/70 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between font-bold text-[#07478f]">
-                    <span>Tests & Price Breakdown</span>
-                    <span>Total: {Number(selectedBookingBarcode.totalAmount) > 0 ? `₹${selectedBookingBarcode.totalAmount}` : 'On Enquiry'}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBookingBarcode(null)}
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0 transition-colors"
+                  aria-label="Close modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Scrollable Two-Column Content */}
+              <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                  {/* Left: Barcode & Metadata */}
+                  <div className="md:col-span-5 space-y-4">
+                    <div className="flex justify-center">
+                      <BarcodeBadge
+                        value={selectedBookingBarcode.bookingId || selectedBookingBarcode._id}
+                        label="Scan at LIS Reception Desk"
+                      />
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-xs space-y-2.5">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Time Slot
+                        </span>
+                        <strong className="text-slate-800">
+                          {selectedBookingBarcode.type === 'consultation' && selectedBookingBarcode.preferredDate
+                            ? `${new Date(selectedBookingBarcode.preferredDate).toLocaleDateString('en-IN')} • `
+                            : ''}
+                          {selectedBookingBarcode.preferredTimeSlot || '—'}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Refer Doctor
+                        </span>
+                        <strong className="text-slate-800">
+                          {selectedBookingBarcode.doctorName || selectedBookingBarcode.referedDr || 'Self'}
+                          {selectedBookingBarcode.referedDrId ? ` (#${selectedBookingBarcode.referedDrId})` : ''}
+                        </strong>
+                      </div>
+
+                      {selectedBookingBarcode.address && (
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Address
+                          </span>
+                          <strong className="text-slate-800 leading-relaxed block">
+                            {selectedBookingBarcode.address}
+                          </strong>
+                        </div>
+                      )}
+
+                      {selectedBookingBarcode.notes && (
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Notes / Instructions
+                          </span>
+                          <strong className="text-slate-800 leading-relaxed block">
+                            {selectedBookingBarcode.notes}
+                          </strong>
+                        </div>
+                      )}
+
+                      {selectedBookingBarcode.lisReferenceId && (
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            LIS Reference
+                          </span>
+                          <span className="font-mono text-slate-600">{selectedBookingBarcode.lisReferenceId}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 px-4">
-                    {Array.isArray(selectedBookingBarcode.tests) && selectedBookingBarcode.tests.length > 0
-                      ? selectedBookingBarcode.tests.map((t, i) => (
-                          <div key={i} className="py-2 flex items-center justify-between gap-2">
-                            <span className="text-slate-700 font-medium">
-                              {t.name}{' '}
-                              {t.id && <span className="text-[10px] font-mono text-slate-400">({t.id} • {t.type})</span>}
+
+                  {/* Right: Prescription & Tests */}
+                  <div className="md:col-span-7 space-y-4">
+                    {/* Uploaded Prescription */}
+                    {selectedBookingBarcode.prescriptionUrl ? (() => {
+                      const rxUrl = selectedBookingBarcode.prescriptionUrl;
+                      const rxExt = String(selectedBookingBarcode.prescriptionExtension || '').toUpperCase();
+                      const isPdf = rxExt === 'PDF' || rxUrl.toLowerCase().includes('.pdf') || rxUrl.startsWith('data:application/pdf');
+                      return (
+                        <div className="border border-emerald-200 bg-emerald-50/50 rounded-2xl p-4">
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                              <FileText className="w-4 h-4" />
+                              Doctor Prescription ({rxExt || (isPdf ? 'PDF' : 'IMAGE')})
                             </span>
-                            <span className="font-bold text-[#07478f] shrink-0">
-                              {Number(t.price) > 0 ? `₹${t.price}` : 'On Enquiry'}
-                            </span>
+                            <a
+                              href={rxUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={isPdf ? `prescription-${selectedBookingBarcode.bookingId || 'file'}.pdf` : undefined}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-[#07478f] hover:underline"
+                            >
+                              Open Full {isPdf ? 'PDF' : 'Image'} <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
                           </div>
-                        ))
-                      : selectedBookingBarcode.testsRequested.map((name, i) => (
-                          <div key={i} className="py-2 flex items-center justify-between gap-2">
-                            <span className="text-slate-700 font-medium">{name}</span>
-                            <span className="font-bold text-slate-500">On Enquiry</span>
-                          </div>
-                        ))}
+                          {isPdf ? (
+                            <div className="bg-white border border-emerald-200 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs text-slate-700">
+                              <span className="font-semibold">PDF Prescription Attached</span>
+                              <a
+                                href={rxUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-3.5 py-1.5 rounded-lg bg-[#07478f] text-white font-bold hover:bg-blue-900 transition-colors"
+                              >
+                                View PDF
+                              </a>
+                            </div>
+                          ) : (
+                            <a href={rxUrl} target="_blank" rel="noopener noreferrer" className="block group">
+                              <img
+                                src={rxUrl}
+                                alt="Patient Prescription"
+                                className="w-full max-h-56 object-contain rounded-xl border border-emerald-200 bg-white p-1 group-hover:opacity-95 transition-opacity"
+                              />
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })() : (
+                      <div className="border border-dashed border-slate-200 rounded-2xl p-4 text-center text-xs text-slate-400">
+                        No prescription attached to this booking
+                      </div>
+                    )}
+
+                    {/* Tests & Price Breakdown */}
+                    {(Array.isArray(selectedBookingBarcode.tests) && selectedBookingBarcode.tests.length > 0) ||
+                    (Array.isArray(selectedBookingBarcode.testsRequested) && selectedBookingBarcode.testsRequested.length > 0) ? (
+                      <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+                        <div className="bg-sky-50/80 px-4 py-3 border-b border-slate-200 flex items-center justify-between font-bold text-[#07478f]">
+                          <span>Tests & Price Breakdown</span>
+                          <span className="bg-white border border-sky-200 px-2.5 py-0.5 rounded-lg">
+                            Total: {Number(selectedBookingBarcode.totalAmount) > 0 ? `₹${selectedBookingBarcode.totalAmount}` : 'On Enquiry'}
+                          </span>
+                        </div>
+                        <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 px-4 bg-white">
+                          {Array.isArray(selectedBookingBarcode.tests) && selectedBookingBarcode.tests.length > 0
+                            ? selectedBookingBarcode.tests.map((t, i) => (
+                                <div key={i} className="py-2.5 flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="text-slate-800 font-semibold truncate">{t.name}</p>
+                                    {(t.id || t.type) && (
+                                      <span className="text-[10px] font-mono text-slate-400">
+                                        {[t.id, t.type].filter(Boolean).join(' • ')}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className={`font-bold shrink-0 ${Number(t.price) > 0 ? 'text-[#07478f]' : 'text-rose-600'}`}>
+                                    {Number(t.price) > 0 ? `₹${t.price}` : 'On Enquiry'}
+                                  </span>
+                                </div>
+                              ))
+                            : selectedBookingBarcode.testsRequested.map((name, i) => (
+                                <div key={i} className="py-2.5 flex items-center justify-between gap-2">
+                                  <span className="text-slate-700 font-medium">{name}</span>
+                                  <span className="font-bold text-slate-500">On Enquiry</span>
+                                </div>
+                              ))}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
-              ) : null}
+              </div>
             </motion.div>
           </div>
         )}
         {previewPrescription && (
           <div
+            key="rx-lightbox-modal"
             onClick={() => setPreviewPrescription(null)}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4"
           >
