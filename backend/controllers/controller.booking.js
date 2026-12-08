@@ -490,12 +490,12 @@ export const createBooking = async (req, res) => {
   }
 };
 
-// ─── Get Booking by ID (LIS External Pull API + Barcode Lookup) ──────────────
+// ─── List Recent Bookings Summary for LIS Picker (Most Recent First) ──────────
 // Supports:
-//   GET /api/bookings/:id
-//   GET /api/bookings?id=<bookingId>
-//   GET /api/public/booking?id=<bookingId>
-export const getBookingById = async (req, res) => {
+//   GET /api/bookings
+//   GET /api/bookings/list
+//   GET /api/public/bookings
+export const listBookingsForLIS = async (req, res) => {
   try {
     if (!isAuthorizedExternalFetch(req)) {
       return res.status(401).json({
@@ -505,12 +505,66 @@ export const getBookingById = async (req, res) => {
       });
     }
 
+    const search = String(req.query.search || req.query.q || '').trim();
+    const rawLimit = Number(req.query.limit);
+    const filter = {};
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), 'i');
+      filter.$or = [{ bookingId: rx }, { patientName: rx }, { phone: rx }];
+    }
+
+    let query = Booking.find(filter)
+      .sort({ createdAt: -1 })
+      .select('bookingId patientName age ageUnit createdAt');
+
+    if (Number.isFinite(rawLimit) && rawLimit > 0) {
+      query = query.limit(Math.min(rawLimit, 1000));
+    }
+
+    const docs = await query.lean();
+
+    const bookings = docs.map((b) => ({
+      bookingId: b.bookingId || b._id.toString(),
+      name: b.patientName || '',
+      age: Number(b.age) || 0,
+      age_unit: b.ageUnit || 'Years',
+      createdAt: b.createdAt,
+    }));
+
+    return res.status(200).json({
+      STATUS: 'SUCCESS',
+      success: true,
+      count: bookings.length,
+      bookings,
+    });
+  } catch (error) {
+    console.error('[listBookingsForLIS]', error);
+    return res.status(500).json({
+      STATUS: 'ERROR',
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// ─── Get Booking by ID (or List Recent if no ID query passed) ────────────────
+// Supports:
+//   GET /api/bookings/:id
+//   GET /api/bookings?id=<bookingId>
+//   GET /api/public/booking?id=<bookingId>
+//   GET /api/bookings                      -> returns most-recent-first summary list
+export const getBookingById = async (req, res) => {
+  try {
     const lookupId = String(req.params.id || req.query.id || req.query.bookingId || '').trim();
     if (!lookupId) {
-      return res.status(400).json({
-        STATUS: 'ERROR',
+      return listBookingsForLIS(req, res);
+    }
+
+    if (!isAuthorizedExternalFetch(req)) {
+      return res.status(401).json({
+        STATUS: 'UNAUTHORIZED',
         success: false,
-        message: 'Booking ID is required',
+        message: 'Invalid or missing BOOKING_API_KEY',
       });
     }
 
