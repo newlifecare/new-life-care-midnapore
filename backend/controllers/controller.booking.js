@@ -6,7 +6,7 @@ import { TestItem } from '../models/model.test.js';
 import { sendLifeCareBooking, isLifeCareConfigured } from '../utils/service.lifecareserver.js';
 import { uploadPrescriptionBuffer } from '../utils/cloudinary.js';
 
-const VALID_TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
+const VALID_TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr', 'Other'];
 
 // ─── Normalization Helpers ────────────────────────────────────────────────────
 

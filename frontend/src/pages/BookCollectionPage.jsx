@@ -29,7 +29,7 @@ import PageHero from '../components/PageHero';
 import TestCartSelector from '../components/booking/TestCartSelector';
 import CollectionSuccessPass from '../components/booking/CollectionSuccessPass';
 
-const TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Master', 'Baby', 'B/O', 'Dr'];
+const TITLES = ['Mr', 'Mrs', 'Baby', 'Dr', 'Other'];
 const GENDERS = ['Male', 'Female', 'Transgender'];
 const AGE_UNITS = ['Years', 'Months', 'Days'];
 
@@ -163,8 +163,24 @@ export default function BookCollectionPage() {
   const hasEnquiryItems = selectedTests.some((t) => !(Number(t.price) > 0));
 
   const handleChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
+    let autoGender = null;
+    if (field === 'title') {
+      if (value === 'Mr') autoGender = 'Male';
+      else if (value === 'Mrs') autoGender = 'Female';
+      else if (value === 'Other') autoGender = 'Transgender';
+    }
+    setForm((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(autoGender !== null ? { gender: autoGender } : {}),
+    }));
+    if (errors[field] || (autoGender !== null && errors.gender)) {
+      setErrors((prev) => ({
+        ...prev,
+        [field]: '',
+        ...(autoGender !== null ? { gender: '' } : {}),
+      }));
+    }
   };
 
   const handleReferDoctorInput = (value) => {
